@@ -33,6 +33,11 @@
     # camera_width: 640
     # camera_height: 480
     # camera_fps: 30
+    # One codec for every camera: vp8 (default) | vp9 | h264 | av1.
+    # video_codec: vp8
+    # Bitrate adapts on its own; this is the cap, in bits/s across all cameras,
+    # split by pixel area. 0 = the per-resolution default.
+    # video_bitrate: 0
 
     # Follower only: the local copy / fallback folder, and each episode's task.
     # recording_dir: ./sessions
