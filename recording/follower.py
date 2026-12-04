@@ -129,9 +129,6 @@ FOURCC = "MJPG"
 #: Silence for this long and the arm holds where it is.
 WATCHDOG_TIMEOUT_S = 0.5
 
-#: Record episodes to the ZeroRuntime cloud (billed). Convert and fine-tune
-#: from the ZeroRuntime dashboard.
-RECORD = True
 
 #: Recorded frames per second: the dataset's fps, and so the rate a policy
 #: trained on it must run at. The SDK default is 10. Observations are only
@@ -181,8 +178,11 @@ def main() -> None:
             # HOLD, not TORQUE_OFF: cutting torque drops a loaded arm.
             on_starvation=FailsafeAction.HOLD,
         ),
-        cloud_recording=True,
-        record="./sessions" if RECORD else None,
+        # True records episodes to the cloud (billed); convert
+        # and fine-tune from the ZeroRuntime dashboard.
+        # End-to-end encryption (ZERORUNTIME_E2EE_KEY) turns it off, with a
+        # warning.
+        cloud_recording=False,
         observation_hz=OBSERVATION_HZ,
     )
 
@@ -202,7 +202,8 @@ def main() -> None:
         print(f"  camera  {label:<16} {str(handle).split('/')[-1][:44]}")
     if not cameras:
         print("  cameras [] (none attached)")
-    print(f"  record  {OBSERVATION_HZ} fps" if RECORD else "  record  off")
+    print(f"  record  {OBSERVATION_HZ} fps" if follower.cloud_recording
+          else "  record  off (set cloud_recording=True)")
     print(f"  slew    {SLEW} per tick ({SLEW * FPS:.0f} units/s at {FPS} Hz)")
 
     try:

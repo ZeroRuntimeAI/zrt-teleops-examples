@@ -15,7 +15,7 @@ RUN python3 -m venv --system-site-packages /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir "$SDK"
 ENV PATH=/opt/venv/bin:$PATH
 
-# The working directory is where recordings land: /ws/sessions.
+# The working directory.
 WORKDIR /ws
 COPY bringup bringup
 RUN . /opt/ros/jazzy/setup.sh && colcon build

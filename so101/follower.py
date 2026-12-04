@@ -107,10 +107,6 @@ FOURCC = "MJPG"
 #: Silence for this long and the arm holds where it is.
 WATCHDOG_TIMEOUT_S = 0.5
 
-#: Record each take-control session as an episode, to the cloud
-#: (billed). If the cloud recorder is not up within 90 s, it records on this
-#: machine instead, under ./sessions.
-RECORD = False
 
 # ───────────────────────────────────────────────────────────────────────────
 
@@ -136,13 +132,6 @@ def main() -> None:
         )
     )
 
-    # ZERORUNTIME_E2EE_KEY in .env turns on end-to-end encryption, and with it
-    # recording off: nothing encrypted can be recorded, cloud or local.
-    e2ee = bool(os.getenv("ZERORUNTIME_E2EE_KEY"))
-    if e2ee:
-        print("note: end-to-end encryption is on (ZERORUNTIME_E2EE_KEY), so "
-              "this session is not recorded, cloud or local")
-
     # Slew, watchdog and e-stop sit inside the control loop -- tick() is the
     # only path to the motors, so there is no wrapper to forget.
     follower = SO101FollowerAdapter(
@@ -157,8 +146,10 @@ def main() -> None:
             # HOLD, not TORQUE_OFF: cutting torque drops a loaded arm.
             on_starvation=FailsafeAction.HOLD,
         ),
-        cloud_recording=not e2ee,
-        record="./sessions" if RECORD and not e2ee else None,
+        # True records each take-control session to the cloud (billed).
+        # End-to-end encryption (ZERORUNTIME_E2EE_KEY) turns it off, with a
+        # warning.
+        cloud_recording=False,
         video_codec=os.getenv("ZERORUNTIME_VIDEO_CODEC") or "vp8",
     )
 

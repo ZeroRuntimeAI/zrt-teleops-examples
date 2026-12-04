@@ -2,6 +2,5 @@ build/
 install/
 log/
 .run/
-sessions/
 .env
 **/__pycache__

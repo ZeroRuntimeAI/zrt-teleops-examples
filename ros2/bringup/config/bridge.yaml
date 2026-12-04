@@ -39,12 +39,10 @@
     # split by pixel area. 0 = the per-resolution default.
     # video_bitrate: 0
 
-    # Follower only: the local copy / fallback folder, and each episode's task.
-    # recording_dir: ./sessions
+    # Follower only: each episode's task.
     # episode_task: pick up the cube
-    # Recordings go to the cloud (billed); local-only if it is not up
-    # in time (a local copy is kept under recording_dir too). false: local only.
+    # true records each session to the cloud (billed). Off by default.
     # End-to-end encryption: ZERORUNTIME_E2EE_KEY in .env, same on both machines;
-    # it turns all recording off.
-    cloud_recording: true
+    # it turns cloud recording off.
+    cloud_recording: false
     # cloud_recording_timeout_s: 90.0

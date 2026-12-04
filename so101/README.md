@@ -65,9 +65,9 @@ waits until every joint of the leader is within 20 of the follower's, and the
 leader prints which joint is furthest off. Keep holding the leader while it
 arms: if you let go of it, it drops and the follower follows it down.
 
-**Recording.** Set `RECORD = True` at the top of `follower.py`. Each
-take-control session becomes one episode, recorded to the cloud (billed),
-with a local copy under `./sessions`. See
+**Recording.** Set `cloud_recording=True` in `follower.py`. Each
+take-control session becomes one episode, recorded to the cloud (billed).
+End-to-end encryption (`ZERORUNTIME_E2EE_KEY`) turns cloud recording off. See
 [Exporting datasets](https://docs.zeroruntime.ai/robotics/guides/exporting-datasets)
 to turn recordings into a LeRobot dataset.
 

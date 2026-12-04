@@ -95,7 +95,7 @@ the other.
 |---|---|---|
 | `take_control` / `release_control` | leader | Start / stop driving |
 | `estop` / `clear_estop` | either | Emergency-stop the follower / release it |
-| `start_recording` / `stop_recording` | follower | Record to the cloud (billed), with a local copy in `./sessions` |
+| `start_recording` / `stop_recording` | follower | Stop / restart the cloud recording (billed; needs `cloud_recording: true`) |
 | `start_episode ["task"]` / `end_episode [success\|fail]` | either | Mark episodes while recording |
 | `follower_leave` / `follower_join` | follower | Leave the room with the arm holding / rejoin |
 | `leader_leave` / `leader_join` | leader | Leave the room / rejoin |
