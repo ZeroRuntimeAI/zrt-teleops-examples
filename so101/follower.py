@@ -139,6 +139,9 @@ def main() -> None:
     # ZERORUNTIME_E2EE_KEY in .env turns on end-to-end encryption, and with it
     # recording off: nothing encrypted can be recorded, cloud or local.
     e2ee = bool(os.getenv("ZERORUNTIME_E2EE_KEY"))
+    if e2ee:
+        print("note: end-to-end encryption is on (ZERORUNTIME_E2EE_KEY), so "
+              "this session is not recorded, cloud or local")
 
     # Slew, watchdog and e-stop sit inside the control loop -- tick() is the
     # only path to the motors, so there is no wrapper to forget.
@@ -165,6 +168,11 @@ def main() -> None:
 
     @follower.on_rejected
     def _(seq, why):
+        # An older command overtaken by a newer one, or a repeat: the network
+        # delivered out of order and the newer command already won. Harmless,
+        # and counted in the stats.
+        if why in ("reorder", "duplicate"):
+            return
         print(f"  rejected seq={seq}: {why}")
 
     print(f"robot ready in {MEETING_ID}")
