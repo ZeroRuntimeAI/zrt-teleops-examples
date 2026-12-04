@@ -136,6 +136,10 @@ def main() -> None:
         )
     )
 
+    # ZERORUNTIME_E2EE_KEY in .env turns on end-to-end encryption, and with it
+    # recording off: nothing encrypted can be recorded, cloud or local.
+    e2ee = bool(os.getenv("ZERORUNTIME_E2EE_KEY"))
+
     # Slew, watchdog and e-stop sit inside the control loop -- tick() is the
     # only path to the motors, so there is no wrapper to forget.
     follower = SO101FollowerAdapter(
@@ -150,8 +154,9 @@ def main() -> None:
             # HOLD, not TORQUE_OFF: cutting torque drops a loaded arm.
             on_starvation=FailsafeAction.HOLD,
         ),
-        cloud_recording=True,
-        record="./sessions" if RECORD else None,
+        cloud_recording=not e2ee,
+        record="./sessions" if RECORD and not e2ee else None,
+        video_codec=os.getenv("ZERORUNTIME_VIDEO_CODEC") or "vp8",
     )
 
     @follower.on_safe_state
