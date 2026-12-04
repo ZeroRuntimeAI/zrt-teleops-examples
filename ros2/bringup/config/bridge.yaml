@@ -44,5 +44,7 @@
     # episode_task: pick up the cube
     # Recordings go to the cloud (billed); local-only if it is not up
     # in time (a local copy is kept under recording_dir too). false: local only.
+    # End-to-end encryption: ZERORUNTIME_E2EE_KEY in .env, same on both machines;
+    # it turns all recording off.
     cloud_recording: true
     # cloud_recording_timeout_s: 90.0
