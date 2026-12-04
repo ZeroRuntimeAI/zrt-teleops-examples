@@ -27,14 +27,14 @@ from lerobot.teleoperators.so_leader import SO101Leader, SO101LeaderConfig
 from zeroruntime.teleops import NotAligned
 from zeroruntime.teleops.adapters.lerobot import SO101LeaderAdapter
 
-from config import (FPS, MEETING_ID, TOKEN, calibration_id, device,
+from config import (CONTROL_HZ, MEETING_ID, TOKEN, calibration_id, device,
                     explain)
 
 # ── Settings ───────────────────────────────────────────────────────────────
 
 #: Don't arm until the two arms are this close. None arms immediately,
 #: and the follower then travels to the leader's pose at full slew.
-ALIGN = None  # arms immediately
+ALIGN = 15
 
 #: Bounded, or a gate that never opens reads as a hang.
 ALIGN_TIMEOUT_S = 120.0
@@ -85,6 +85,7 @@ def main() -> None:
         # jump to meet a leader standing somewhere else.
         max_misalignment=ALIGN,
         sync_buffer_ms=SYNC_BUFFER_MS,
+        control_hz=CONTROL_HZ,
     )
 
     try:
@@ -120,7 +121,7 @@ def main() -> None:
 
         print("armed. the far arm is now tracking your leader. ctrl-c to stop.")
 
-        for _ in remote.ticks(hz=FPS):
+        for _ in remote.ticks(hz=CONTROL_HZ):
             remote.observation()  # synced joints + pixels; arms the echo too
 
     except KeyboardInterrupt:

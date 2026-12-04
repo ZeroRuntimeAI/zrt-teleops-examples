@@ -41,7 +41,7 @@ stays where it is. That's how a real arm behaves when the operator disconnects.
 
 Edit the constants at the top of each script:
 
-- `SLEW = 0.5` in `follower.py`: the follower can't keep up with the sweep.
+- `MAX_SPEED = 15.0` in `follower.py`: the follower can't keep up with the sweep.
   This is the speed limit at work.
 - `MAX_CAMERAS = 0` in `follower.py`: joints only, no video.
 - `SWEEP`, `SWEEP_HZ` in `leader.py`: a bigger or faster motion.

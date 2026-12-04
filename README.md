@@ -92,10 +92,11 @@ them.
 Each example says this where it matters, but it is the same three facts
 every time.
 
-- **`slew` is a speed limit in disguise.** It caps how far one joint moves
-  in a single tick, so at 30 Hz a slew of 12 is 360 units/s. It is the first
-  number to re-derive on your own hardware, and `ZERORUNTIME_SLEW=2.0` is the
-  setting for a first run with a policy you have not watched before.
+- **The speed limit is `ZERORUNTIME_MAX_SPEED`, in units per second** (default
+  360). The SDK's `slew` takes it per control tick, so the examples pass
+  `MAX_SPEED / CONTROL_HZ` and the top speed stays the same at any control
+  rate. It is the first number to re-derive on your own hardware, and `60` is
+  the setting for a first run with a policy you have not watched before.
   In `ros2/` it is `max_norm_step` in `bridge.yaml`, a fraction of each
   joint's range per tick.
 - **Ctrl-c is a real stop.** It releases the deadman, the command stream

@@ -113,7 +113,7 @@ python smolvla_leader.py
 ```
 
 Settings are a block at the top of each script rather than command-line
-flags — `ALIGN` and `SYNC_BUFFER_MS` on the leader, `SLEW`, the camera
+flags — `ALIGN` and `SYNC_BUFFER_MS` on the leader, `MAX_SPEED`, the camera
 format on the follower. Set `cloud_recording=True` in the follower to record
 each run to the cloud (billed).
 

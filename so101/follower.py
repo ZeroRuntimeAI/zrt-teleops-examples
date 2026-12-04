@@ -36,7 +36,7 @@ from zeroruntime.teleops import (FailsafeAction, SafetyConfig,
                              available_cameras)
 from zeroruntime.teleops.adapters.lerobot import SO101FollowerAdapter
 
-from config import (FPS, MEETING_ID, SLEW, TOKEN, calibration_id,
+from config import (CONTROL_HZ, FPS, MAX_SPEED, MEETING_ID, SLEW, TOKEN, calibration_id,
                     device, explain)
 
 
@@ -138,6 +138,7 @@ def main() -> None:
         MEETING_ID,
         robot=arm,
         token=TOKEN,
+        control_hz=CONTROL_HZ,
         safety=SafetyConfig(
             # ZERORUNTIME_SLEW. Re-derive on your own arm: too low limits the
             # operator's motion, too high lets a bad reading through.
@@ -172,10 +173,11 @@ def main() -> None:
         print(f"  camera  {label:<16} {str(handle).split('/')[-1][:44]}")
     if not cameras:
         print("  cameras [] (none attached)")
-    print(f"  slew    {SLEW} per tick ({SLEW * FPS:.0f} units/s at {FPS} Hz)")
+    print(f"  rates   control {CONTROL_HZ} Hz, cameras {FPS} fps, "
+          f"max speed {MAX_SPEED:.0f} units/s")
 
     try:
-        follower.run(hz=FPS)      # start(), loop, stop() -- ctrl-c is handled
+        follower.run(hz=CONTROL_HZ)      # start(), loop, stop() -- ctrl-c is handled
     except Exception as exc:
         raise explain(exc) or exc
 

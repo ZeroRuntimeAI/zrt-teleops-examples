@@ -17,7 +17,7 @@ SETTINGS -- edit the block below the imports:
 
     MAX_CAMERAS   how many cameras to open (None = all, 0 = joints only)
     WIDTH, HEIGHT what each camera is asked for
-    SLEW          speed limit, per joint per tick
+    MAX_SPEED     speed limit, units per second
 """
 
 import sys
@@ -26,7 +26,7 @@ from zeroruntime.teleops import CameraConfig, SafetyConfig, available_cameras
 from zeroruntime.teleops.adapters.fake import FakeFollower
 from zeroruntime.teleops.capture import ThreadedCameras
 
-from config import FPS, MEETING_ID, TOKEN
+from config import CONTROL_HZ, FPS, MEETING_ID, TOKEN
 
 # ── Settings ───────────────────────────────────────────────────────────────
 
@@ -37,9 +37,8 @@ MAX_CAMERAS = None
 #: What each camera is asked for. It gives the nearest thing it can.
 WIDTH, HEIGHT = 640, 480
 
-#: Max change per joint per tick -- a speed limit. At 30 Hz, 2.0 is
-#: 60 units/s.
-SLEW = 2.0
+#: Top joint speed, in units per second -- a speed limit.
+MAX_SPEED = 60.0
 
 # ───────────────────────────────────────────────────────────────────────────
 
@@ -140,8 +139,8 @@ def main() -> None:
         cams,
         meeting_id=MEETING_ID,
         token=TOKEN,
-        safety=SafetyConfig(slew=SLEW, watchdog_timeout_s=0.5),
-        control_hz=FPS,
+        safety=SafetyConfig(slew=MAX_SPEED / CONTROL_HZ, watchdog_timeout_s=0.5),
+        control_hz=CONTROL_HZ,
         observation_hz=10)
 
     @follower.on_ready
@@ -166,7 +165,7 @@ def main() -> None:
         if action.command_id in seen:
             return
         seen.add(action.command_id)
-        if len(seen) % FPS == 0:
+        if len(seen) % CONTROL_HZ == 0:
             print(f"  applied {action.command_id} <- observation "
                   f"{action.observation_id}")
 
@@ -178,7 +177,7 @@ def main() -> None:
     if capture:
         capture.start()
     try:
-        for _ in follower.ticks(hz=FPS):
+        for _ in follower.ticks(hz=CONTROL_HZ):
             pass
     except KeyboardInterrupt:
         pass

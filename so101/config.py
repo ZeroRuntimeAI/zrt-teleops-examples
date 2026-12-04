@@ -22,6 +22,11 @@ load_dotenv(HERE / ".env")
 
 TOKEN = os.getenv("ZERORUNTIME_AUTH_TOKEN")
 MEETING_ID = os.getenv("ZERORUNTIME_MEETING_ID")
+#: Control loop: how often the leader sends and the follower moves the arm.
+#: High for smooth motion. Independent of the cameras: recordings pair each
+#: frame with the command at its capture instant, whatever the two rates.
+CONTROL_HZ = int(os.getenv("ZERORUNTIME_CONTROL_HZ", "200"))
+#: Camera frame rate.
 FPS = int(os.getenv("ZERORUNTIME_FPS", "30"))
 
 # By name, not a bare subscript: these are read at import, so this message
@@ -32,9 +37,14 @@ if not MEETING_ID:
     raise SystemExit("set ZERORUNTIME_MEETING_ID -- the room id both ends join\n"
                      + fix())
 
-#: Max change per joint per tick -- a speed limit. At 30 Hz, 12.0 is
-#: 360 units/s. Use 2.0 for a first run with an unfamiliar policy.
-SLEW = float(os.getenv("ZERORUNTIME_SLEW", "12.0"))
+#: Top joint speed, in units per second -- the follower's speed limit. 360
+#: sweeps -100..100 in about half a second; 60 goes slowly.
+MAX_SPEED = float(os.getenv("ZERORUNTIME_MAX_SPEED", "360"))
+#: The same limit per control tick, which is what the SDK takes.
+SLEW = MAX_SPEED / CONTROL_HZ
+if os.getenv("ZERORUNTIME_SLEW"):
+    print("note: ZERORUNTIME_SLEW is no longer read; the speed limit is "
+          "ZERORUNTIME_MAX_SPEED, in units per second", file=sys.stderr)
 
 #: Where `lerobot-calibrate` writes. Several layouts exist across lerobot
 #: versions, so ids are collected from all of them.

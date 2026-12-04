@@ -36,7 +36,7 @@ from zeroruntime.teleops import (FailsafeAction, SafetyConfig,
                              available_cameras)
 from zeroruntime.teleops.adapters.lerobot import SO101FollowerAdapter
 
-from config import (FPS, MEETING_ID, SLEW, TOKEN, calibration_id,
+from config import (CONTROL_HZ, FPS, MAX_SPEED, MEETING_ID, SLEW, TOKEN, calibration_id,
                     device, explain)
 
 
@@ -131,9 +131,9 @@ WATCHDOG_TIMEOUT_S = 0.5
 
 
 #: Recorded frames per second: the dataset's fps, and so the rate a policy
-#: trained on it must run at. The SDK default is 10. Observations are only
-#: taken on a control tick, so anything above ZERORUNTIME_FPS is capped there.
-OBSERVATION_HZ = 10
+#: trained on it must run at. No higher than the camera rate (ZERORUNTIME_FPS):
+#: each row needs its own frame. The SDK default is 10.
+OBSERVATION_HZ = 30
 
 #: Episodes are opened and closed by leader.py, carrying its task text
 #: (ZERORUNTIME_TASK): a policy is conditioned on that text. True lets the
@@ -170,6 +170,7 @@ def main() -> None:
         MEETING_ID,
         robot=arm,
         token=TOKEN,
+        control_hz=CONTROL_HZ,
         safety=SafetyConfig(
             # ZERORUNTIME_SLEW. Re-derive on your own arm: too low limits the
             # operator's motion, too high lets a bad reading through.
@@ -204,10 +205,11 @@ def main() -> None:
         print("  cameras [] (none attached)")
     print(f"  record  {OBSERVATION_HZ} fps" if follower.cloud_recording
           else "  record  off (set cloud_recording=True)")
-    print(f"  slew    {SLEW} per tick ({SLEW * FPS:.0f} units/s at {FPS} Hz)")
+    print(f"  rates   control {CONTROL_HZ} Hz, cameras {FPS} fps, "
+          f"max speed {MAX_SPEED:.0f} units/s")
 
     try:
-        follower.run(hz=FPS)      # start(), loop, stop() -- ctrl-c is handled
+        follower.run(hz=CONTROL_HZ)      # start(), loop, stop() -- ctrl-c is handled
     except Exception as exc:
         raise explain(exc) or exc
 
