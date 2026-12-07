@@ -20,9 +20,11 @@
     # >0 refuses take_control while any joint is further off (0.05 = 5 % of travel).
     max_misalignment: 0.0
 
-    # Follower slew: max move per tick, as a fraction of full travel (0.75
-    # travels/s at 200 Hz). Higher means less lag but harder lunges.
-    max_norm_step: 0.00375
+    # Follower slew: max move per tick, as a fraction of full travel. 0.009 at
+    # 200 Hz is 1.8 travels/s (360 units/s on an SO-101), the same top speed as
+    # the Python examples. Lower means more lag behind a fast leader; higher,
+    # harder lunges. Per TICK: change control_hz and re-derive it.
+    max_norm_step: 0.009
 
     # Follower only: cameras, streamed to the leader. Default: every USB camera
     # attached (cam0, cam1, ...), or those in ZERORUNTIME_CAMERAS (.env). camera_handles
