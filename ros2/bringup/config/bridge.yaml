@@ -16,9 +16,10 @@
     # Keep equal to update_rate in the *_controllers.yaml files.
     control_hz: 200
 
-    # 0.0 arms at once; the follower glides to the leader at max_norm_step.
-    # >0 refuses take_control while any joint is further off (0.05 = 5 % of travel).
-    max_misalignment: 0.0
+    # Refuses take_control while any joint is further off than this, as a
+    # fraction of its travel. 0.075 matches the Python examples' ALIGN = 15.
+    # 0.0 arms at once, and the follower travels to the leader at max_norm_step.
+    max_misalignment: 0.075
 
     # Follower slew: max move per tick, as a fraction of full travel. 0.009 at
     # 200 Hz is 1.8 travels/s (360 units/s on an SO-101), the same top speed as

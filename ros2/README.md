@@ -110,8 +110,9 @@ Cameras: the follower streams every USB camera. To choose, run
 line it prints into `.env`.
 
 Tuning lives in [`bringup/config/bridge.yaml`](bringup/config/bridge.yaml).
-`max_norm_step` is the follower's speed limit, and `max_misalignment` (default
-`0.0`, off) makes `take_control` wait until the arms line up.
+`max_norm_step` is the follower's speed limit, and `max_misalignment` (shipped
+at `0.075`, the Python examples' `ALIGN = 15`) makes `take_control` wait until
+the arms line up; `0.0` turns it off.
 
 [`env.sh`](env.sh) has more commands: running in the background
 (`follower_up`), testing without arms (`follower_mock`, `fake_leader`), and

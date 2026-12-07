@@ -110,5 +110,4 @@ every time.
   refuses to arm until the robot is near the leader's pose. Without it,
   anything standing somewhere else makes the arm travel to meet it the
   instant you arm. In `ros2/` the gate is `max_misalignment` in
-  `bridge.yaml`, shipped at 0.0 (off): `take_control` makes the follower
-  travel to the leader at the `max_norm_step` limit.
+  `bridge.yaml`, shipped at 0.075 (the same as `ALIGN = 15`).
