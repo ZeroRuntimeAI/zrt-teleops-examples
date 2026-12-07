@@ -27,7 +27,7 @@ On each machine:
 
 ```bash
 sudo apt install ros-jazzy-ros2-control ros-jazzy-ros2-controllers \
-    ros-jazzy-controller-manager ros-jazzy-feetech-ros2-driver \
+    ros-jazzy-controller-manager \
     ros-jazzy-xacro ros-jazzy-robot-state-publisher ros-dev-tools python3-venv
 python3 -m venv --system-site-packages ~/ros2-venv   # sees ROS's rclpy; conda/pyenv won't
 source ~/ros2-venv/bin/activate
@@ -42,6 +42,11 @@ On each machine:
 ```bash
 git clone https://github.com/ZeroRuntimeAI/zrt-teleops-examples.git ~/zrt-teleops-examples
 cd ~/zrt-teleops-examples/ros2
+# The servo driver, built here with feetech-speed-acceleration.patch: the
+# released package sends every command with a fixed speed and a gentle
+# acceleration, and the follower trails a fast leader by ~0.4 s.
+git clone --depth 1 --branch 0.2.2 https://github.com/JafarAbdi/feetech_ros2_driver
+git -C feetech_ros2_driver apply ../feetech-speed-acceleration.patch
 cp .env.example .env
 source /opt/ros/jazzy/setup.bash
 rosdep install --from-paths . --ignore-src -y
