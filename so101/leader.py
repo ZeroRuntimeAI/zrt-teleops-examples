@@ -6,8 +6,9 @@ Leader host -- run this on the machine holding the leader arm.
 `leader` is an ordinary lerobot Teleoperator, unmodified.
 `SO101LeaderAdapter` wraps it and owns the network session.
 
-Arms as soon as control is granted, unless ALIGN is set. Ctrl-c releases
-the deadman -- the far arm holds position, it does not fall.
+Arms as soon as control is granted, unless ALIGN is set. Control lost to a
+network drop is claimed back the same way. Ctrl-c releases the deadman --
+the far arm holds position, it does not fall.
 
 Needs ZERORUNTIME_AUTH_TOKEN, ZERORUNTIME_MEETING_ID, ZERORUNTIME_LEADER_ID,
 ZERORUNTIME_LEADER_PORT -- see .env.example.
@@ -68,6 +69,36 @@ def _progress():
     return on_status
 
 
+def arm(remote) -> bool:
+    """Hold the deadman, through the ALIGN gate if one is set."""
+    if ALIGN is None:
+        remote.hold_deadman(True)
+        return True
+    print(f"move your arm to within {ALIGN} of the follower's and hold it there")
+    # Arming is a HOLD, not a keypress: the leader is backdrivable, so
+    # releasing it to press a key drops the arm.
+    try:
+        remote.arm_when_aligned(timeout=ALIGN_TIMEOUT_S, on_status=_progress())
+        return True
+    except NotAligned as e:
+        print(f"never armed: {e}")
+        return False
+
+
+def take_back(remote, reason: str) -> None:
+    """Control was lost: the room was down past its 10 s grace, or the robot
+    dropped our lease. The SDK leaves claiming and arming to us, so claim
+    again and re-arm through the same ALIGN gate as at start."""
+    print(f"lost control ({reason}) -- taking it back")
+    while not remote.claim_control():
+        if remote.denied_reason == "estopped":
+            sys.exit(1)   # the SDK said why: restart the follower
+        print("  no lease yet -- is follower.py still running? retrying")
+    while not arm(remote):
+        pass
+    print("armed again. the far arm is tracking your leader.")
+
+
 def main() -> None:
     port = device("ZERORUNTIME_LEADER_PORT",
                   "the serial port of the leader arm; "
@@ -107,23 +138,17 @@ def main() -> None:
                      f"normalized and sorted.")
 
         print(f"control granted, schema {remote.schema}")
-
-        if ALIGN is None:
-            remote.hold_deadman(True)
-        else:
-            print(f"move your arm to within {ALIGN} of the follower's "
-                  f"and hold it there")
-            # Arming is a HOLD, not a keypress: the leader is
-            # backdrivable, so releasing it to press a key drops the arm.
-            try:
-                remote.arm_when_aligned(timeout=ALIGN_TIMEOUT_S,
-                                        on_status=_progress())
-            except NotAligned as e:
-                sys.exit(f"never armed: {e}")
-
+        if not arm(remote):
+            sys.exit("never armed")
         print("armed. the far arm is now tracking your leader. ctrl-c to stop.")
 
+        lost = []                 # registered after arming: startup denials exit above
+        remote.on_control_denied(lost.append)
+
         for _ in remote.ticks(hz=CONTROL_HZ):
+            if lost:
+                take_back(remote, lost[-1])
+                lost.clear()      # denials met while taking it back
             remote.observation()  # synced joints + pixels; arms the echo too
 
     except KeyboardInterrupt:

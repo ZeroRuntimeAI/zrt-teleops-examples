@@ -6,8 +6,9 @@ Leader host -- run this on the machine holding the leader arm.
 `leader` is an ordinary lerobot Teleoperator, unmodified.
 `SO101LeaderAdapter` wraps it and owns the network session.
 
-Arms as soon as control is granted, unless ALIGN is set. Ctrl-c releases
-the deadman -- the far arm holds position, it does not fall.
+Arms as soon as control is granted, unless ALIGN is set. Control lost to a
+network drop is claimed back the same way, and a demo it cut is discarded.
+Ctrl-c releases the deadman -- the far arm holds position, it does not fall.
 
 Needs ZERORUNTIME_AUTH_TOKEN, ZERORUNTIME_MEETING_ID, ZERORUNTIME_LEADER_ID,
 ZERORUNTIME_LEADER_PORT -- see .env.example.
@@ -124,6 +125,20 @@ def arm(remote) -> bool:
         return False
 
 
+def take_back(remote, reason: str) -> None:
+    """Control was lost: the room was down past its 10 s grace, or the robot
+    dropped our lease. The SDK leaves claiming and arming to us, so claim
+    again and re-arm through the same ALIGN gate as at start."""
+    print(f"lost control ({reason}) -- taking it back")
+    while not remote.claim_control():
+        if remote.denied_reason == "estopped":
+            sys.exit(1)   # the SDK said why: restart the follower
+        print("  no lease yet -- is follower.py still running? retrying")
+    while not arm(remote):
+        pass
+    print("armed again. the far arm is tracking your leader.")
+
+
 def main() -> None:
     port = device("ZERORUNTIME_LEADER_PORT",
                   "the serial port of the leader arm; "
@@ -181,8 +196,17 @@ def main() -> None:
               "WARNING: ZERORUNTIME_TASK is not set -- episodes get no task text")
         print(KEYS)
 
+        lost = []                 # registered after arming: startup denials exit above
+        remote.on_control_denied(lost.append)
+
         with Keys() as keys:
             for _ in remote.ticks(hz=CONTROL_HZ):
+                if lost:
+                    if episode:       # a demo with the drop in it is no demo
+                        end("discarded", None)
+                    take_back(remote, lost[-1])
+                    lost.clear()      # denials met while taking it back
+                    armed = True
                 remote.observation()  # synced joints + pixels; arms the echo too
                 k = keys.get()
                 if k == "n" and not episode:
