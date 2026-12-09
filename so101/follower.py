@@ -22,8 +22,8 @@ SETTINGS -- edit the block below the imports:
     FOURCC             camera pixel format
     WATCHDOG_TIMEOUT_S how long silence may last before the arm holds
 
-`slew` is ZERORUNTIME_SLEW in .env, because it is the one number that changes per
-run rather than per rig.
+The speed limit is ZERORUNTIME_MAX_SPEED in .env, because it is the one number
+that changes per run rather than per rig.
 """
 
 import os
@@ -45,13 +45,19 @@ def works(handle) -> bool:
 
     `available_cameras()` lists every V4L2 capture node, which on a Pi
     includes the hardware codec and the image pipeline. Neither is a camera.
+
+    Two tries, back to back: some cameras (the Xitech USB Camera) fail their
+    first start after idle and take one made straight after.
     """
     import cv2
-    cap = (cv2.VideoCapture(handle, cv2.CAP_V4L2)
-           if sys.platform.startswith("linux") else cv2.VideoCapture(handle))
-    ok = cap.isOpened() and cap.read()[0]
-    cap.release()
-    return ok
+    for _ in range(2):
+        cap = (cv2.VideoCapture(handle, cv2.CAP_V4L2)
+               if sys.platform.startswith("linux") else cv2.VideoCapture(handle))
+        ok = cap.isOpened() and cap.read()[0]
+        cap.release()
+        if ok:
+            return True
+    return False
 
 
 def find_cameras() -> dict:
@@ -140,8 +146,8 @@ def main() -> None:
         token=TOKEN,
         control_hz=CONTROL_HZ,
         safety=SafetyConfig(
-            # ZERORUNTIME_SLEW. Re-derive on your own arm: too low limits the
-            # operator's motion, too high lets a bad reading through.
+            # From ZERORUNTIME_MAX_SPEED. Re-derive on your own arm: too low
+            # limits the operator's motion, too high lets a bad reading through.
             slew=SLEW,
             watchdog_timeout_s=WATCHDOG_TIMEOUT_S,
             # HOLD, not TORQUE_OFF: cutting torque drops a loaded arm.

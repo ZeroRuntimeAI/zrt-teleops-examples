@@ -86,13 +86,19 @@ def works(handle) -> bool:
 
     `available_cameras()` lists every V4L2 capture node, which on a Pi
     includes the hardware codec and the image pipeline. Neither is a camera.
+
+    Two tries, back to back: some cameras (the Xitech USB Camera) fail their
+    first start after idle and take one made straight after.
     """
     import cv2
-    cap = (cv2.VideoCapture(handle, cv2.CAP_V4L2)
-           if sys.platform.startswith("linux") else cv2.VideoCapture(handle))
-    ok = cap.isOpened() and cap.read()[0]
-    cap.release()
-    return ok
+    for _ in range(2):
+        cap = (cv2.VideoCapture(handle, cv2.CAP_V4L2)
+               if sys.platform.startswith("linux") else cv2.VideoCapture(handle))
+        ok = cap.isOpened() and cap.read()[0]
+        cap.release()
+        if ok:
+            return True
+    return False
 
 
 def _handle(d):

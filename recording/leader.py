@@ -163,6 +163,8 @@ def main() -> None:
 
     try:
         if not remote.claim_control():
+            if remote.denied_reason == "estopped":
+                sys.exit(1)   # the SDK said why: restart the follower
             sys.exit(f"no lease in {MEETING_ID}.\n"
                      f"  Usually no follower is in the room -- start "
                      f"follower.py on the robot\n  first. Otherwise another "

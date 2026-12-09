@@ -217,7 +217,7 @@ def resolve_checkpoint(spec: str, s: Settings) -> Path:
             raise SystemExit(
                 f"--policy {spec} is a training job id, which needs zeroruntime-teleops "
                 f"with Policy (this is {version('zeroruntime-teleops')}). Upgrade it:\n"
-                f'    pip install -U "zeroruntime-teleops[lerobot]"') from None
+                f'    pip install -U "zeroruntime-teleops[lerobot]>=0.2.0"') from None
         try:
             s.zr_policy = Policy.fetch(spec, token=s.token or None)
         except PolicyError as exc:
@@ -836,6 +836,8 @@ def drive(predict_chunk, s: Settings) -> None:
     worker = None
     try:
         if not leader.claim_control(timeout_s=10):
+            if leader.denied_reason == "estopped":
+                raise SystemExit(1)   # the SDK said why: restart the follower
             raise SystemExit(f"no control: no follower answered in {s.meeting_id}\n"
                              f"  start follower.py first, with the same room id. If a "
                              f"previous leader crashed, restart the follower.")

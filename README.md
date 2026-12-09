@@ -39,7 +39,7 @@ pip install -U -r requirements.txt
  For `so101/`, add the SO-101 adapters:
 
 ```bash
-pip install -U "zeroruntime-teleops[lerobot]"
+pip install -U "zeroruntime-teleops[lerobot]>=0.2.0"
 ```
 
 For `inference/`, add SmolVLA on top of that:
@@ -54,7 +54,7 @@ For `ros2/`, install into the Python ROS 2 Jazzy uses, not this venv —
 [`ros2/README.md`](ros2/README.md#needs) has the details:
 
 ```bash
-pip install -U "zeroruntime-teleops[ros2]"
+pip install -U "zeroruntime-teleops[ros2]>=0.2.0"
 ```
 
 | OS    | Architecture     |

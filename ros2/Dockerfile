@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # --system-site-packages: rclpy comes from apt, not PyPI.
-ARG SDK="zeroruntime-teleops[ros2]"
+ARG SDK="zeroruntime-teleops[ros2]>=0.2.0"
 RUN python3 -m venv --system-site-packages /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir "$SDK"
 ENV PATH=/opt/venv/bin:$PATH
