@@ -106,8 +106,9 @@ every time.
   follower's `ros2 launch` also stops the servo driver: torque goes off and
   only the gears hold the arm, so a loaded pose can sag. `follower_leave`
   leaves the room with the arm actively holding.
-- **Arm against a gate.** `ALIGN`, at the top of each leader script,
-  refuses to arm until the robot is near the leader's pose. Without it,
-  anything standing somewhere else makes the arm travel to meet it the
-  instant you arm. In `ros2/` the gate is `max_misalignment` in
+- **Arm against a gate.** `ALIGN`, at the top of the `so101/` and
+  `recording/` leader scripts, refuses to arm until the robot is near the
+  leader's pose, and after any stop the far arm waits for the leader to come
+  back within it. Without it, anything standing somewhere else makes the arm
+  travel to meet it the instant you arm. In `ros2/` the gate is `max_misalignment` in
   `bridge.yaml`, shipped at 0.075 (the same as `ALIGN = 15`).

@@ -112,10 +112,10 @@ On the machine running the model:
 python smolvla_leader.py
 ```
 
-Settings are a block at the top of each script rather than command-line
-flags — `ALIGN` and `SYNC_BUFFER_MS` on the leader, `MAX_SPEED`, the camera
-format on the follower. Set `cloud_recording=True` in the follower to record
-each run to the cloud (billed).
+The follower's settings are a block at the top of `follower.py`
+(`MAX_SPEED`, the camera format); the leader's are flags and `.env` lines,
+listed by `python smolvla_leader.py --help`. Set `cloud_recording=True` in the
+follower to record each run to the cloud (billed).
 
 Ctrl-c releases the deadman: the command stream stops, the follower's
 watchdog runs out and the arm holds. The model cannot refuse that stop.

@@ -18,7 +18,7 @@ you already use LeRobot, nothing about your arms changes.
 
 - Two SO-101 arms with their motor power supplies on. Cameras are optional.
 - Python 3.12+ and `pip install -U "zeroruntime-teleops[lerobot]>=0.2.0"`.
-- A token and a room id: [root README, step 1](../README.md#1-get-a-token-and-a-room-id).
+- A token and a room id: [root README, Credentials](../README.md#credentials).
 - On Linux, serial access: `sudo usermod -aG dialout $USER`, then log out and in.
 
 Run [`quickstart/`](../quickstart/) once first. It checks your setup without
@@ -82,9 +82,11 @@ to turn recordings into a LeRobot dataset.
 | `set ZERORUNTIME_FOLLOWER_ID` | Use one of the calibration ids it lists, or run `lerobot-calibrate` |
 | LeRobot starts calibrating unexpectedly | The calibration id has a typo. Fix it in `.env` |
 | `Missing motor IDs`, with every servo missing | Turn on the arm's motor power supply |
-| `no lease in <room>` | Start `follower.py` first. Don't pair it with the `quickstart/` leader |
+| `no control: no follower answered` | Start `follower.py` first, with the same room id |
+| `no control: refused (schema mismatch ...)` | The follower is not an SO-101, e.g. `quickstart/follower.py` |
+| `leaving: clear the e-stop on the robot` | Something e-stopped the robot. Restarting `follower.py` clears it; then start `leader.py` again |
 | `never armed` | The leader is too far from the follower's pose. Move it closer, or raise `ALIGN` |
-| The second camera won't open | Keep `FOURCC = "MJPG"` in `follower.py` |
+| The second camera won't open | Two raw (YUYV) cameras don't fit one USB 2.0 bus: keep `FOURCC = None` or `"MJPG"` in `follower.py`, or use another USB port |
 
 More in the [SO-101 guide](https://docs.zeroruntime.ai/robotics/integrations/lerobot/so101).
 

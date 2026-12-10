@@ -19,7 +19,9 @@ follower.py  (cloud_recording=True)         leader.py  (keys: n s f d q)
 ## Needs
 
 Everything [`so101/`](../so101/README.md#needs) needs: two calibrated SO-101s,
-a room id and a token. Cloud recording is billed to that token's account.
+a room id and a token. Cloud recording is billed to that token's account, and
+ships off: set `cloud_recording=True` in `follower.py`. End-to-end encryption
+(`ZERORUNTIME_E2EE_KEY`) turns it off.
 
 ## Setup
 
@@ -44,7 +46,7 @@ cameras are named cam0, cam1… in the order they're found. If a listed camera
 is missing, the follower refuses to start, so it can't record views under the
 wrong names. `ls /dev/v4l/by-path` shows the ports.
 
-`OBSERVATION_HZ` in `follower.py` sets the dataset's fps (default 10). A policy
+`OBSERVATION_HZ` in `follower.py` sets the dataset's fps (30). A policy
 trained on the data must run at the same rate.
 
 ## Record

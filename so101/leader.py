@@ -6,9 +6,9 @@ Leader host -- run this on the machine holding the leader arm.
 `leader` is an ordinary lerobot Teleoperator, unmodified.
 `SO101LeaderAdapter` wraps it and owns the network session.
 
-Arms as soon as control is granted, unless ALIGN is set. Control lost to a
-network drop is claimed back the same way. Ctrl-c releases the deadman --
-the far arm holds position, it does not fall.
+Arms once your arm is within ALIGN of the follower's pose. Control lost to a
+network drop is taken back the same way; an e-stopped robot ends the script.
+Ctrl-c releases the deadman -- the far arm holds position, it does not fall.
 
 Needs ZERORUNTIME_AUTH_TOKEN, ZERORUNTIME_MEETING_ID, ZERORUNTIME_LEADER_ID,
 ZERORUNTIME_LEADER_PORT -- see .env.example.
@@ -20,6 +20,7 @@ SETTINGS -- edit the block below the imports:
     SYNC_BUFFER_MS  how long to hold a frame for joint interpolation
 """
 
+import math
 import sys
 import time
 
@@ -46,6 +47,9 @@ SYNC_BUFFER_MS = 120.0
 
 # ───────────────────────────────────────────────────────────────────────────
 
+#: The runtime says the robot is e-stopped; this says what to do.
+ESTOPPED = ("leaving: clear the e-stop on the robot (restart follower.py), "
+            "then run this again")
 
 
 def _progress():
@@ -85,14 +89,59 @@ def arm(remote) -> bool:
         return False
 
 
+def refused(remote):
+    """What to exit with when control is refused."""
+    why = remote.denied_reason
+    if why == "estopped":
+        return ESTOPPED
+    if why == "held":
+        return "no control: another leader is driving this robot"
+    if why and why.startswith("e2ee"):
+        return f"no control ({why}): set the same ZERORUNTIME_E2EE_KEY on both machines"
+    if why:
+        return f"no control: refused ({why})"
+    return (f"no control: no follower answered in {MEETING_ID}. Start follower.py\n"
+            "  first, with the same room id (and ZERORUNTIME_E2EE_KEY, if set).")
+
+
+def report_alignment(remote) -> None:
+    """After any stop -- a drop, the watchdog, an e-stop -- the far arm waits
+    for yours to come back within ALIGN before it follows again."""
+    waiting = False
+
+    @remote.on_align_required
+    def _(delta):
+        nonlocal waiting
+        worst = max(delta, default=None, key=lambda j: (
+            math.inf if math.isnan(delta[j]) else abs(delta[j])))
+        # Every resume asks, already aligned or not; only an arm that is off
+        # (and a robot that is not e-stopped) is worth a line.
+        waiting = (worst is not None and remote.robot_safe_state != "estopped"
+                   and not abs(delta[worst]) <= ALIGN)
+        if waiting:
+            print(f"the far arm stopped: move yours back to it "
+                  f"({worst} is off by {delta[worst]:+.1f}, ALIGN {ALIGN})")
+
+    @remote.on_aligned
+    def _():
+        nonlocal waiting
+        if waiting:
+            waiting = False
+            print("back within ALIGN: the far arm follows again")
+
+
 def take_back(remote, reason: str) -> None:
-    """Control was lost: the room was down past its 10 s grace, or the robot
-    dropped our lease. The SDK leaves claiming and arming to us, so claim
-    again and re-arm through the same ALIGN gate as at start."""
-    print(f"lost control ({reason}) -- taking it back")
+    """Control was lost (the SDK has printed why): the room was down past its
+    10 s grace, or the robot dropped our lease. Claim it again and re-arm
+    through the same ALIGN gate."""
+    if remote.robot_safe_state == "estopped":
+        sys.exit(ESTOPPED)
+    if reason == "reassigned":
+        sys.exit("control was handed to another operator")
+    print("taking control back")
     while not remote.claim_control():
         if remote.denied_reason == "estopped":
-            sys.exit(1)   # the SDK said why: restart the follower
+            sys.exit(ESTOPPED)
         print("  no lease yet -- is follower.py still running? retrying")
     while not arm(remote):
         pass
@@ -112,8 +161,6 @@ def main() -> None:
         MEETING_ID,
         teleop=leader,
         token=TOKEN,
-        # Unset means arming never blocks. Set it and the far arm cannot
-        # jump to meet a leader standing somewhere else.
         max_misalignment=ALIGN,
         sync_buffer_ms=SYNC_BUFFER_MS,
         control_hz=CONTROL_HZ,
@@ -124,31 +171,25 @@ def main() -> None:
     except Exception as exc:
         raise explain(exc) or exc
     remote.start()                # join the room
+    print(f"joined {MEETING_ID}, asking the follower for control")
 
     try:
         if not remote.claim_control():
-            if remote.denied_reason == "estopped":
-                sys.exit(1)   # the SDK said why: restart the follower
-            sys.exit(f"no lease in {MEETING_ID}.\n"
-                     f"  Usually no follower is in the room -- start "
-                     f"follower.py on the robot\n  first. Otherwise another "
-                     f"leader holds control, or the follower is a\n"
-                     f"  different shape: quickstart/follower.py announces "
-                     f"degrees in\n  declaration order, an SO-101 announces "
-                     f"normalized and sorted.")
-
+            sys.exit(refused(remote))
         print(f"control granted, schema {remote.schema}")
         if not arm(remote):
-            sys.exit("never armed")
+            sys.exit(1)
         print("armed. the far arm is now tracking your leader. ctrl-c to stop.")
 
-        lost = []                 # registered after arming: startup denials exit above
+        if ALIGN is not None:
+            report_alignment(remote)
+        lost = []                 # registered after arming: startup refusals exit above
         remote.on_control_denied(lost.append)
 
         for _ in remote.ticks(hz=CONTROL_HZ):
             if lost:
                 take_back(remote, lost[-1])
-                lost.clear()      # denials met while taking it back
+                lost.clear()      # refusals met while taking it back
             remote.observation()  # synced joints + pixels; arms the echo too
 
     except KeyboardInterrupt:

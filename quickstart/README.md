@@ -15,7 +15,7 @@ If this works, your token, room and network are ready for a real arm.
 ## Needs
 
 - Python 3.10+ and `pip install -U -r requirements.txt` from the repo root.
-- A token and a room id: [root README, step 1](../README.md#1-get-a-token-and-a-room-id).
+- A token and a room id: [root README, Credentials](../README.md#credentials).
 
 ## Run
 
@@ -43,18 +43,18 @@ Edit the constants at the top of each script:
 
 - `MAX_SPEED = 15.0` in `follower.py`: the follower can't keep up with the sweep.
   This is the speed limit at work.
-- `MAX_CAMERAS = 0` in `follower.py`: joints only, no video.
+- `ZERORUNTIME_CAMERAS=none` in `.env`: joints only, no video. A list of
+  handles picks cameras; `python -m zeroruntime.teleops.devices` prints them.
 - `SWEEP`, `SWEEP_HZ` in `leader.py`: a bigger or faster motion.
 
-To connect your own robot or input device, start from these two files. See
-[Build your own](../README.md#build-your-own).
+To connect your own robot or input device, start from these two files.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | `no control: ... never answered` | Start `follower.py` first, with the same room id in both `.env` files |
-| `cameras need opencv` | `pip install opencv-python`, or set `MAX_CAMERAS = 0` |
+| `... opened with OpenCV, which is not installed` | `pip install opencv-python`, or set `ZERORUNTIME_CAMERAS=none` |
 | macOS: a camera won't open | Allow camera access for your terminal in System Settings → Privacy & Security → Camera |
 
 ## Next

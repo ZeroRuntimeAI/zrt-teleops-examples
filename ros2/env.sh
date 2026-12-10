@@ -146,7 +146,6 @@ end_episode() {
 }
 
 # -- the follower machine ------------------------------------------------------
-follower_estop() { estop; }   # older name for estop
 start_recording() { _here follower start_recording && ros2 service call /follower$_bridge/start_recording std_srvs/srv/Trigger; }
 stop_recording()  { _here follower stop_recording && ros2 service call /follower$_bridge/stop_recording std_srvs/srv/Trigger; }
 # Leave / rejoin the meeting; the arm stack keeps running, so the arm holds.
@@ -278,3 +277,49 @@ _off() {
     if _alive "$1_bridge"; then _stop "$1_bridge" 15 || return 1; fi
     _stop "$1_arm" 10
 }
+
+# -- logs ----------------------------------------------------------------------
+# bridge_logs: this machine's bridge and SDK lines -- time, level, message --
+# the last few, then as they happen, from the newest ros2 launch log. A shell
+# opened in the Docker container starts it by itself; exiting the shell ends it.
+bridge_logs() {
+    python3 -u - "${ROS_LOG_DIR:-$HOME/.ros/log}" <<'PY'
+import glob, os, re, sys, time
+logs = sorted(glob.glob(os.path.join(sys.argv[1], "*", "launch.log")),
+              key=os.path.getmtime)
+if not logs:
+    sys.exit("bridge_logs: no ros2 launch log yet")
+LINE = re.compile(r"(\d+\.\d+) \[zrt-teleops-ros2-\w+-\d+\] (.*)")
+ROS = re.compile(r"\[(\w+)\] \[[\d.]+\] \[[\w.]+\]: (.*)")
+SDK = re.compile(r"\[zeroruntime\] (\w+): (.*)")
+
+def tidy(line):
+    m = LINE.match(line)
+    if not m:
+        return None
+    r = ROS.match(m.group(2)) or SDK.match(m.group(2))
+    level, msg = (r.group(1).upper(), r.group(2)) if r else ("", m.group(2))
+    level = {"WARNING": "WARN"}.get(level, level)
+    when = time.strftime("%H:%M:%S", time.localtime(float(m.group(1))))
+    return f"{when} {level:5} {msg.rstrip()}"
+
+with open(logs[-1], errors="replace") as f:
+    for line in [t for t in map(tidy, f) if t][-5:]:
+        print(line)
+    try:
+        while True:
+            line = f.readline()
+            if not line:
+                time.sleep(0.2)
+            elif (t := tidy(line)):
+                print(t, flush=True)
+    except KeyboardInterrupt:
+        pass
+PY
+}
+if [ -f /.dockerenv ] && [[ $- == *i* ]] && [ -z "$_ZRT_LOGS" ]; then
+    set +m                      # no "[1] 123" job line, and Ctrl-C spares it
+    bridge_logs & _ZRT_LOGS=$!
+    set -m
+    trap 'kill "$_ZRT_LOGS" 2>/dev/null' EXIT
+fi

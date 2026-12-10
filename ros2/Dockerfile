@@ -17,7 +17,6 @@ RUN python3 -m venv --system-site-packages /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir "$SDK"
 ENV PATH=/opt/venv/bin:$PATH
 
-# The working directory.
 WORKDIR /ws
 COPY bringup bringup
 # The servo driver from source, with feetech-speed-acceleration.patch: the

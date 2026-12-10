@@ -21,7 +21,7 @@ for any ROS 2 robot.
 
 - Two SO-101 arms, calibrated with `lerobot-calibrate`.
 - Ubuntu 24.04 with ROS 2 Jazzy. On another Linux, use [Docker](#docker-any-64-bit-linux).
-- A token and a room id: [root README, step 1](../README.md#1-get-a-token-and-a-room-id).
+- A token and a room id: [root README, Credentials](../README.md#credentials).
 
 On each machine:
 
@@ -100,7 +100,7 @@ the other.
 |---|---|---|
 | `take_control` / `release_control` | leader | Start / stop driving. `take_control` waits for the arms to match, printing each joint still off as you move |
 | `estop` / `clear_estop` | either | Emergency-stop the follower / release it |
-| `start_recording` / `stop_recording` | follower | Stop / restart the cloud recording (billed; needs `cloud_recording: true`) |
+| `start_recording` / `stop_recording` | follower | Start / stop the cloud recording (billed; needs `cloud_recording: true`) |
 | `start_episode ["task"]` / `end_episode [success\|fail]` | leader | Start / end an episode while the follower is recording. The only way one starts: `take_control` does not |
 | `follower_leave` / `follower_join` | follower | Leave the room with the arm holding / rejoin |
 | `leader_leave` / `leader_join` | leader | Leave the room / rejoin |
@@ -152,7 +152,7 @@ Then:
 docker compose pull
 docker compose up -d follower       # `leader` on the leader machine
 docker compose logs -f follower     # wait for `topics: ...`
-docker compose exec follower bash   # command terminal: same commands as above
+docker compose exec follower bash   # command terminal: same commands; the bridge's log streams here too
 docker compose stop follower        # same as Ctrl-C: torque off, support the arm first
 ```
 
@@ -166,6 +166,6 @@ docker compose stop follower        # same as Ctrl-C: torque off, support the ar
 | Every servo `Read timeout` | Turn on the arm's power supply |
 | `no grant within 5.0s` | The follower isn't in the room. Check its launch terminal and that both `.env` files have the same room id |
 | The wrist turns half a turn on `take_control` | The two wrists were calibrated differently. Recalibrate both the same way |
-| Join fails with status 404 | The room id doesn't exist. [Create one](../README.md#1-get-a-token-and-a-room-id) |
+| Join fails with status 404 | The room id doesn't exist. [Create one](../README.md#credentials) |
 
 More in the [SO-101 on ROS 2 guide](https://docs.zeroruntime.ai/robotics/integrations/ros2/so101).
