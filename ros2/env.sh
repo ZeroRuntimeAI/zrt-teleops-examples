@@ -81,11 +81,69 @@ _here() { pgrep -f "bin/zrt-teleops-ros2-$1" >/dev/null || {
     return 1; }; }
 
 # -- the leader machine --------------------------------------------------------
-take_control()    { _here leader take_control && ros2 service call /leader$_bridge/take_control std_srvs/srv/Trigger; }
+# take_control: claim and arm. While the arms are apart it asks again five
+# times a second, printing every joint still off (leader minus follower, as a
+# fraction of travel) as you move, and arms the moment all are within
+# max_misalignment. Any other refusal stops it; so does Ctrl-C.
+take_control() {
+    _here leader take_control || return
+    python3 - "/leader$_bridge/take_control" <<'PY'
+import sys, time, rclpy
+from std_srvs.srv import Trigger
+rclpy.init()
+node = rclpy.create_node("take_control")
+cli = node.create_client(Trigger, sys.argv[1])
+cli.wait_for_service()
+last, ok = None, False
+try:
+    while True:
+        f = cli.call_async(Trigger.Request())
+        rclpy.spin_until_future_complete(node, f)
+        r = f.result()
+        if r.message != last:
+            print(r.message, flush=True)
+            last = r.message
+        if r.success or not r.message.startswith("not aligned"):
+            ok = r.success
+            break
+        time.sleep(0.2)
+except KeyboardInterrupt:
+    pass
+finally:
+    node.destroy_node()
+    rclpy.shutdown()
+sys.exit(0 if ok else 1)
+PY
+}
 release_control() { _here leader release_control && ros2 service call /leader$_bridge/release_control std_srvs/srv/Trigger; }
 # Leave / rejoin the meeting; the bridge and the arm stack keep running.
 leader_leave() { _here leader leader_leave && ros2 service call /leader$_bridge/leave std_srvs/srv/Trigger; }
 leader_join()  { _here leader leader_join && ros2 service call /leader$_bridge/join std_srvs/srv/Trigger; }
+
+# Episodes start and end on the leader only; the follower opens them, and only
+# while it is recording.
+# start_episode ["task"]: open an episode; the task stays for the next ones.
+start_episode() {
+    _here leader start_episode || return
+    local node="/leader$_bridge"
+    if [ -n "$*" ]; then
+        local q="'"   # YAML-quoted, so a task like "123" or "a: b" stays text
+        ros2 param set "$node" episode_task "'${*//$q/$q$q}'" \
+            | grep -q '^Set parameter successful' || return 1
+    fi
+    ros2 service call "$node/start_episode" std_srvs/srv/Trigger
+}
+# end_episode [success|fail]: close the open episode, with an outcome if given.
+end_episode() {
+    _here leader end_episode || return
+    local node="/leader$_bridge"
+    case "$1" in
+        "")      ros2 service call "$node/end_episode" std_srvs/srv/Trigger ;;
+        success) ros2 service call "$node/end_episode_success" std_srvs/srv/Trigger ;;
+        fail)    ros2 service call "$node/end_episode_fail" std_srvs/srv/Trigger ;;
+        *)       echo "usage: end_episode [success|fail]"; return 1 ;;
+    esac
+}
 
 # -- the follower machine ------------------------------------------------------
 follower_estop() { estop; }   # older name for estop
@@ -105,27 +163,6 @@ _this_bridge() {
 estop() { ros2 service call "$(_this_bridge)/estop" std_srvs/srv/Trigger; }
 # Release the e-stop; it goes to the follower's bridge.
 clear_estop() { ros2 service call /follower$_bridge/clear_estop std_srvs/srv/Trigger; }
-# Episodes open or close only while the follower is recording.
-# start_episode ["task"]: open an episode; the task stays for the next ones.
-start_episode() {
-    local node; node="$(_this_bridge)"
-    if [ -n "$*" ]; then
-        local q="'"   # YAML-quoted, so a task like "123" or "a: b" stays text
-        ros2 param set "$node" episode_task "'${*//$q/$q$q}'" \
-            | grep -q '^Set parameter successful' || return 1
-    fi
-    ros2 service call "$node/start_episode" std_srvs/srv/Trigger
-}
-# end_episode [success|fail]: close the open episode, with an outcome if given.
-end_episode() {
-    local node; node="$(_this_bridge)"
-    case "$1" in
-        "")      ros2 service call "$node/end_episode" std_srvs/srv/Trigger ;;
-        success) ros2 service call "$node/end_episode_success" std_srvs/srv/Trigger ;;
-        fail)    ros2 service call "$node/end_episode_fail" std_srvs/srv/Trigger ;;
-        *)       echo "usage: end_episode [success|fail]"; return 1 ;;
-    esac
-}
 
 # -- watching, either machine --------------------------------------------------
 # One JSON object per message: events as they happen, stats once a second.

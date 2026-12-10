@@ -83,7 +83,7 @@ the follower jumps straight to the leader's pose.
 
 ```bash
 cd ~/zrt-teleops-examples/ros2 && source env.sh
-take_control              # start driving
+take_control              # start driving, once the arms match
 release_control           # stop; the follower holds
 ```
 
@@ -98,10 +98,10 @@ the other.
 
 | Command | Machine | What it does |
 |---|---|---|
-| `take_control` / `release_control` | leader | Start / stop driving |
+| `take_control` / `release_control` | leader | Start / stop driving. `take_control` waits for the arms to match, printing each joint still off as you move |
 | `estop` / `clear_estop` | either | Emergency-stop the follower / release it |
 | `start_recording` / `stop_recording` | follower | Stop / restart the cloud recording (billed; needs `cloud_recording: true`) |
-| `start_episode ["task"]` / `end_episode [success\|fail]` | either | Mark episodes while recording |
+| `start_episode ["task"]` / `end_episode [success\|fail]` | leader | Start / end an episode while the follower is recording. The only way one starts: `take_control` does not |
 | `follower_leave` / `follower_join` | follower | Leave the room with the arm holding / rejoin |
 | `leader_leave` / `leader_join` | leader | Leave the room / rejoin |
 
