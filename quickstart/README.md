@@ -43,8 +43,7 @@ Edit the constants at the top of each script:
 
 - `MAX_SPEED = 15.0` in `follower.py`: the follower can't keep up with the sweep.
   This is the speed limit at work.
-- `ZERORUNTIME_CAMERAS=none` in `.env`: joints only, no video. A list of
-  handles picks cameras; `python -m zeroruntime.teleops.devices` prints them.
+- `MAX_CAMERAS = 0` in `follower.py`: joints only, no video.
 - `SWEEP`, `SWEEP_HZ` in `leader.py`: a bigger or faster motion.
 
 To connect your own robot or input device, start from these two files.
@@ -54,7 +53,7 @@ To connect your own robot or input device, start from these two files.
 | Problem | Fix |
 |---|---|
 | `no control: ... never answered` | Start `follower.py` first, with the same room id in both `.env` files |
-| `... opened with OpenCV, which is not installed` | `pip install opencv-python`, or set `ZERORUNTIME_CAMERAS=none` |
+| `cameras need opencv` | `pip install opencv-python`, or set `MAX_CAMERAS = 0` |
 | macOS: a camera won't open | Allow camera access for your terminal in System Settings → Privacy & Security → Camera |
 
 ## Next
