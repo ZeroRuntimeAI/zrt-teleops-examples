@@ -27,11 +27,11 @@ On each machine:
 
 ```bash
 sudo apt install ros-jazzy-ros2-control ros-jazzy-ros2-controllers \
-    ros-jazzy-controller-manager ros-jazzy-feetech-ros2-driver \
+    ros-jazzy-controller-manager \
     ros-jazzy-xacro ros-jazzy-robot-state-publisher ros-dev-tools python3-venv
 python3 -m venv --system-site-packages ~/ros2-venv   # sees ROS's rclpy; conda/pyenv won't
 source ~/ros2-venv/bin/activate
-pip install -U "zeroruntime-teleops[ros2]"
+pip install -U "zeroruntime-teleops[ros2]>=0.2.0"
 sudo usermod -aG dialout $USER                       # serial access; log out and back in
 ```
 
@@ -42,6 +42,11 @@ On each machine:
 ```bash
 git clone https://github.com/ZeroRuntimeAI/zrt-teleops-examples.git ~/zrt-teleops-examples
 cd ~/zrt-teleops-examples/ros2
+# The servo driver, built here with feetech-speed-acceleration.patch: the
+# released package sends every command with a fixed speed and a gentle
+# acceleration, and the follower trails a fast leader by ~0.4 s.
+git clone --depth 1 --branch 0.2.2 https://github.com/JafarAbdi/feetech_ros2_driver
+git -C feetech_ros2_driver apply ../feetech-speed-acceleration.patch
 cp .env.example .env
 source /opt/ros/jazzy/setup.bash
 rosdep install --from-paths . --ignore-src -y
@@ -95,7 +100,7 @@ the other.
 |---|---|---|
 | `take_control` / `release_control` | leader | Start / stop driving |
 | `estop` / `clear_estop` | either | Emergency-stop the follower / release it |
-| `start_recording` / `stop_recording` | follower | Record to the cloud (billed), with a local copy in `./sessions` |
+| `start_recording` / `stop_recording` | follower | Stop / restart the cloud recording (billed; needs `cloud_recording: true`) |
 | `start_episode ["task"]` / `end_episode [success\|fail]` | either | Mark episodes while recording |
 | `follower_leave` / `follower_join` | follower | Leave the room with the arm holding / rejoin |
 | `leader_leave` / `leader_join` | leader | Leave the room / rejoin |
@@ -105,8 +110,9 @@ Cameras: the follower streams every USB camera. To choose, run
 line it prints into `.env`.
 
 Tuning lives in [`bringup/config/bridge.yaml`](bringup/config/bridge.yaml).
-`max_norm_step` is the follower's speed limit, and `max_misalignment` (default
-`0.0`, off) makes `take_control` wait until the arms line up.
+`max_norm_step` is the follower's speed limit, and `max_misalignment` (shipped
+at `0.075`, the Python examples' `ALIGN = 15`) makes `take_control` wait until
+the arms line up; `0.0` turns it off.
 
 [`env.sh`](env.sh) has more commands: running in the background
 (`follower_up`), testing without arms (`follower_mock`, `fake_leader`), and

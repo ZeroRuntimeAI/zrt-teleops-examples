@@ -21,6 +21,8 @@ load_dotenv(HERE / ".env")
 
 TOKEN = os.getenv("ZERORUNTIME_AUTH_TOKEN")
 MEETING_ID = os.getenv("ZERORUNTIME_MEETING_ID")
+#: Control loop rate, and the camera frame rate.
+CONTROL_HZ = int(os.getenv("ZERORUNTIME_CONTROL_HZ", "200"))
 FPS = int(os.getenv("ZERORUNTIME_FPS", "30"))
 
 # By name, not a bare subscript: these are read at import, so this message

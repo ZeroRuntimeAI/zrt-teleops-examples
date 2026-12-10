@@ -28,7 +28,7 @@ import time
 
 from zeroruntime.teleops.adapters.fake import FakeLeader
 
-from config import FPS, MEETING_ID, TOKEN
+from config import CONTROL_HZ, MEETING_ID, TOKEN
 
 # ── Settings ───────────────────────────────────────────────────────────────
 
@@ -49,7 +49,7 @@ def main() -> None:
     leader = FakeLeader(
         meeting_id=MEETING_ID,
         token=TOKEN,
-        publish_hz=FPS,
+        publish_hz=CONTROL_HZ,
         sync_buffer_ms=SYNC_BUFFER_MS)
 
     @leader.on_ready
@@ -68,12 +68,12 @@ def main() -> None:
     started = time.monotonic()
 
     try:
-        for i in leader.ticks(hz=FPS):
+        for i in leader.ticks(hz=CONTROL_HZ):
             # Also stamps the next command with this observation's id, so
             # the robot records which picture caused which move.
             obs = leader.observation()
 
-            if i % FPS == 0:
+            if i % CONTROL_HZ == 0:
                 print(f"tick {i:5d}  joints={_fmt(obs.joints)}  "
                       f"cameras={list(obs.images)}  sent={leader.commands_sent}")
 

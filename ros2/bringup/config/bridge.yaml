@@ -16,13 +16,16 @@
     # Keep equal to update_rate in the *_controllers.yaml files.
     control_hz: 200
 
-    # 0.0 arms at once; the follower glides to the leader at max_norm_step.
-    # >0 refuses take_control while any joint is further off (0.05 = 5 % of travel).
-    max_misalignment: 0.0
+    # Refuses take_control while any joint is further off than this, as a
+    # fraction of its travel. 0.075 matches the Python examples' ALIGN = 15.
+    # 0.0 arms at once, and the follower travels to the leader at max_norm_step.
+    max_misalignment: 0.075
 
-    # Follower slew: max move per tick, as a fraction of full travel (0.75
-    # travels/s at 200 Hz). Higher means less lag but harder lunges.
-    max_norm_step: 0.00375
+    # Follower slew: max move per tick, as a fraction of full travel. 0.009 at
+    # 200 Hz is 1.8 travels/s (360 units/s on an SO-101), the same top speed as
+    # the Python examples. Lower means more lag behind a fast leader; higher,
+    # harder lunges. Per TICK: change control_hz and re-derive it.
+    max_norm_step: 0.009
 
     # Follower only: cameras, streamed to the leader. Default: every USB camera
     # attached (cam0, cam1, ...), or those in ZERORUNTIME_CAMERAS (.env). camera_handles
@@ -33,11 +36,16 @@
     # camera_width: 640
     # camera_height: 480
     # camera_fps: 30
+    # One codec for every camera: vp8 (default) | vp9 | h264 | av1.
+    # video_codec: vp8
+    # Bitrate adapts on its own; this is the cap, in bits/s across all cameras,
+    # split by pixel area. 0 = the per-resolution default.
+    # video_bitrate: 0
 
-    # Follower only: the local copy / fallback folder, and each episode's task.
-    # recording_dir: ./sessions
+    # Follower only: each episode's task.
     # episode_task: pick up the cube
-    # Recordings go to the cloud (billed); local-only if it is not up
-    # in time (a local copy is kept under recording_dir too). false: local only.
-    cloud_recording: true
+    # true records each session to the cloud (billed). Off by default.
+    # End-to-end encryption: ZERORUNTIME_E2EE_KEY in .env, same on both machines;
+    # it turns cloud recording off.
+    cloud_recording: false
     # cloud_recording_timeout_s: 90.0

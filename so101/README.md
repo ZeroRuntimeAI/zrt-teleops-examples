@@ -17,7 +17,7 @@ you already use LeRobot, nothing about your arms changes.
 ## Needs
 
 - Two SO-101 arms with their motor power supplies on. Cameras are optional.
-- Python 3.12+ and `pip install -U "zeroruntime-teleops[lerobot]"`.
+- Python 3.12+ and `pip install -U "zeroruntime-teleops[lerobot]>=0.2.0"`.
 - A token and a room id: [root README, step 1](../README.md#1-get-a-token-and-a-room-id).
 - On Linux, serial access: `sudo usermod -aG dialout $USER`, then log out and in.
 
@@ -41,7 +41,9 @@ only fills in the arm it has.
 | `ZERORUNTIME_AUTH_TOKEN`, `ZERORUNTIME_MEETING_ID` | both | Your token and room id, the same on both |
 | `ZERORUNTIME_FOLLOWER_PORT`, `ZERORUNTIME_FOLLOWER_ID` | follower | The arm's serial port and calibration id |
 | `ZERORUNTIME_LEADER_PORT`, `ZERORUNTIME_LEADER_ID` | leader | The same, for the leader arm |
-| `ZERORUNTIME_SLEW` | follower | Speed limit, default `12.0`. Use `2.0` to go slowly |
+| `ZERORUNTIME_CONTROL_HZ` | both | Control rate, default `200`: how often the leader sends and the follower moves. Lower is jerkier |
+| `ZERORUNTIME_FPS` | follower | Camera frame rate, default `30` |
+| `ZERORUNTIME_MAX_SPEED` | follower | Top joint speed in units/s, default `360`. Use `60` to go slowly |
 
 Both arms can be on one machine: fill in all four hardware lines and run each
 script in its own terminal.
@@ -60,14 +62,15 @@ The leader prints `armed. the far arm is now tracking your leader.` Move the
 leader arm, and the follower copies it. Press Ctrl-C on the leader to stop.
 The follower holds its pose and stays powered.
 
-**Safer arming.** Set `ALIGN = 20.0` at the top of `leader.py`. Arming then
-waits until every joint of the leader is within 20 of the follower's, and the
-leader prints which joint is furthest off. Keep holding the leader while it
-arms: if you let go of it, it drops and the follower follows it down.
+**Arming.** The leader arms only once every joint is within `ALIGN = 15` of
+the follower's (set at the top of `leader.py`), and prints which joint is
+furthest off until then. Keep holding the leader while it arms: if you let go
+of it, it drops and the follower follows it down. `ALIGN = None` arms at once,
+and the follower then moves to the leader's pose at full slew.
 
-**Recording.** Set `RECORD = True` at the top of `follower.py`. Each
-take-control session becomes one episode, recorded to the cloud (billed),
-with a local copy under `./sessions`. See
+**Recording.** Set `cloud_recording=True` in `follower.py`. Each
+take-control session becomes one episode, recorded to the cloud (billed).
+End-to-end encryption (`ZERORUNTIME_E2EE_KEY`) turns cloud recording off. See
 [Exporting datasets](https://docs.zeroruntime.ai/robotics/guides/exporting-datasets)
 to turn recordings into a LeRobot dataset.
 

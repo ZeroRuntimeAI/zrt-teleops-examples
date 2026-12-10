@@ -8,7 +8,7 @@ while teleop keeps running.
 ```
 follower host                            leader host
 ─────────────                            ───────────
-follower.py  (RECORD = True)             leader.py  (keys: n s f d q)
+follower.py  (cloud_recording=True)         leader.py  (keys: n s f d q)
    episodes ──▶ ZeroRuntime cloud           opens / closes episodes
                                             labels each with ZERORUNTIME_TASK
                        │

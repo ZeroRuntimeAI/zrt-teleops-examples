@@ -39,7 +39,7 @@ pip install -U -r requirements.txt
  For `so101/`, add the SO-101 adapters:
 
 ```bash
-pip install -U "zeroruntime-teleops[lerobot]"
+pip install -U "zeroruntime-teleops[lerobot]>=0.2.0"
 ```
 
 For `inference/`, add SmolVLA on top of that:
@@ -54,7 +54,7 @@ For `ros2/`, install into the Python ROS 2 Jazzy uses, not this venv —
 [`ros2/README.md`](ros2/README.md#needs) has the details:
 
 ```bash
-pip install -U "zeroruntime-teleops[ros2]"
+pip install -U "zeroruntime-teleops[ros2]>=0.2.0"
 ```
 
 | OS    | Architecture     |
@@ -92,10 +92,11 @@ them.
 Each example says this where it matters, but it is the same three facts
 every time.
 
-- **`slew` is a speed limit in disguise.** It caps how far one joint moves
-  in a single tick, so at 30 Hz a slew of 12 is 360 units/s. It is the first
-  number to re-derive on your own hardware, and `ZERORUNTIME_SLEW=2.0` is the
-  setting for a first run with a policy you have not watched before.
+- **The speed limit is `ZERORUNTIME_MAX_SPEED`, in units per second** (default
+  360). The SDK's `slew` takes it per control tick, so the examples pass
+  `MAX_SPEED / CONTROL_HZ` and the top speed stays the same at any control
+  rate. It is the first number to re-derive on your own hardware, and `60` is
+  the setting for a first run with a policy you have not watched before.
   In `ros2/` it is `max_norm_step` in `bridge.yaml`, a fraction of each
   joint's range per tick.
 - **Ctrl-c is a real stop.** It releases the deadman, the command stream
@@ -109,5 +110,4 @@ every time.
   refuses to arm until the robot is near the leader's pose. Without it,
   anything standing somewhere else makes the arm travel to meet it the
   instant you arm. In `ros2/` the gate is `max_misalignment` in
-  `bridge.yaml`, shipped at 0.0 (off): `take_control` makes the follower
-  travel to the leader at the `max_norm_step` limit.
+  `bridge.yaml`, shipped at 0.075 (the same as `ALIGN = 15`).

@@ -30,6 +30,11 @@
       <param name="offset">2048</param>
       <xacro:if value="${role == 'follower'}">
         <command_interface name="position"/>
+        <!-- Sent with every position command (feetech-speed-acceleration.patch):
+             no speed cap and acceleration 254, what lerobot uses on these
+             servos. The driver's own 2400 / 50 lags a fast leader by ~0.4 s. -->
+        <param name="speed">0</param>
+        <param name="acceleration">254</param>
       </xacro:if>
       <state_interface name="position">
         <param name="initial_value">0.0</param>

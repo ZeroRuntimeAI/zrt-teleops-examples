@@ -22,8 +22,8 @@ SETTINGS -- edit the block below the imports:
     FOURCC             camera pixel format
     WATCHDOG_TIMEOUT_S how long silence may last before the arm holds
 
-`slew` is ZERORUNTIME_SLEW in .env, because it is the one number that changes per
-run rather than per rig.
+The speed limit is ZERORUNTIME_MAX_SPEED in .env, because it is the one number
+that changes per run rather than per rig.
 """
 
 import os
@@ -36,7 +36,7 @@ from zeroruntime.teleops import (FailsafeAction, SafetyConfig,
                              available_cameras)
 from zeroruntime.teleops.adapters.lerobot import SO101FollowerAdapter
 
-from config import (FPS, MEETING_ID, SLEW, TOKEN, calibration_id,
+from config import (CONTROL_HZ, FPS, MAX_SPEED, MEETING_ID, SLEW, TOKEN, calibration_id,
                     device, explain)
 
 
@@ -45,13 +45,19 @@ def works(handle) -> bool:
 
     `available_cameras()` lists every V4L2 capture node, which on a Pi
     includes the hardware codec and the image pipeline. Neither is a camera.
+
+    Two tries, back to back: some cameras (the Xitech USB Camera) fail their
+    first start after idle and take one made straight after.
     """
     import cv2
-    cap = (cv2.VideoCapture(handle, cv2.CAP_V4L2)
-           if sys.platform.startswith("linux") else cv2.VideoCapture(handle))
-    ok = cap.isOpened() and cap.read()[0]
-    cap.release()
-    return ok
+    for _ in range(2):
+        cap = (cv2.VideoCapture(handle, cv2.CAP_V4L2)
+               if sys.platform.startswith("linux") else cv2.VideoCapture(handle))
+        ok = cap.isOpened() and cap.read()[0]
+        cap.release()
+        if ok:
+            return True
+    return False
 
 
 def find_cameras() -> dict:
@@ -129,14 +135,11 @@ FOURCC = "MJPG"
 #: Silence for this long and the arm holds where it is.
 WATCHDOG_TIMEOUT_S = 0.5
 
-#: Record episodes to the ZeroRuntime cloud (billed). Convert and fine-tune
-#: from the ZeroRuntime dashboard.
-RECORD = True
 
 #: Recorded frames per second: the dataset's fps, and so the rate a policy
-#: trained on it must run at. The SDK default is 10. Observations are only
-#: taken on a control tick, so anything above ZERORUNTIME_FPS is capped there.
-OBSERVATION_HZ = 10
+#: trained on it must run at. No higher than the camera rate (ZERORUNTIME_FPS):
+#: each row needs its own frame. The SDK default is 10.
+OBSERVATION_HZ = 30
 
 #: Episodes are opened and closed by leader.py, carrying its task text
 #: (ZERORUNTIME_TASK): a policy is conditioned on that text. True lets the
@@ -173,16 +176,20 @@ def main() -> None:
         MEETING_ID,
         robot=arm,
         token=TOKEN,
+        control_hz=CONTROL_HZ,
         safety=SafetyConfig(
-            # ZERORUNTIME_SLEW. Re-derive on your own arm: too low limits the
-            # operator's motion, too high lets a bad reading through.
+            # From ZERORUNTIME_MAX_SPEED. Re-derive on your own arm: too low
+            # limits the operator's motion, too high lets a bad reading through.
             slew=SLEW,
             watchdog_timeout_s=WATCHDOG_TIMEOUT_S,
             # HOLD, not TORQUE_OFF: cutting torque drops a loaded arm.
             on_starvation=FailsafeAction.HOLD,
         ),
-        cloud_recording=True,
-        record="./sessions" if RECORD else None,
+        # True records episodes to the cloud (billed); convert
+        # and fine-tune from the ZeroRuntime dashboard.
+        # End-to-end encryption (ZERORUNTIME_E2EE_KEY) turns it off, with a
+        # warning.
+        cloud_recording=False,
         observation_hz=OBSERVATION_HZ,
     )
 
@@ -202,11 +209,13 @@ def main() -> None:
         print(f"  camera  {label:<16} {str(handle).split('/')[-1][:44]}")
     if not cameras:
         print("  cameras [] (none attached)")
-    print(f"  record  {OBSERVATION_HZ} fps" if RECORD else "  record  off")
-    print(f"  slew    {SLEW} per tick ({SLEW * FPS:.0f} units/s at {FPS} Hz)")
+    print(f"  record  {OBSERVATION_HZ} fps" if follower.cloud_recording
+          else "  record  off (set cloud_recording=True)")
+    print(f"  rates   control {CONTROL_HZ} Hz, cameras {FPS} fps, "
+          f"max speed {MAX_SPEED:.0f} units/s")
 
     try:
-        follower.run(hz=FPS)      # start(), loop, stop() -- ctrl-c is handled
+        follower.run(hz=CONTROL_HZ)      # start(), loop, stop() -- ctrl-c is handled
     except Exception as exc:
         raise explain(exc) or exc
 

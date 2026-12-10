@@ -15,7 +15,6 @@ x-arm: &arm
     # bridge.yaml and controller edits apply on restart, no rebuild.
     - ./bringup/config:/ws/install/so101_teleop_bringup/share/so101_teleop_bringup/config:ro
     - ${HOME}/.cache/huggingface/lerobot/calibration:/root/.cache/huggingface/lerobot/calibration:ro
-    - ./sessions:/ws/sessions
   device_cgroup_rules:
     - "c 166:* rmw"  # ttyACM
     - "c 188:* rmw"  # ttyUSB

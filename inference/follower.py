@@ -21,7 +21,7 @@ ZERORUNTIME_FOLLOWER_PORT -- see .env.example.
 SETTINGS -- edit the block below the imports:
 
     CAMERA_LABELS      what to call the cameras that are found
-    SLEW               speed limit, per joint per tick
+    MAX_SPEED          speed limit, units per second
     WIDTH, HEIGHT      what each camera is asked for
     FOURCC             camera pixel format
     WATCHDOG_TIMEOUT_S how long silence may last before the arm holds
@@ -53,9 +53,9 @@ HERE = Path(__file__).resolve().parent
 #: the mapping printed at startup and reorder if a replug shuffled them.
 CAMERA_LABELS: list[str] = []
 
-#: Max change per joint per tick -- a speed limit. At 30 Hz, 12.0 is
-#: 360 units/s. Use 2.0 for a first run with an unfamiliar policy.
-SLEW = 12.0
+#: Top joint speed, in units per second -- a speed limit. Use 60 for a first
+#: run with an unfamiliar policy.
+MAX_SPEED = 360.0
 
 #: What each camera is asked for.
 WIDTH, HEIGHT = 640, 480
@@ -67,10 +67,6 @@ FOURCC = "MJPG"
 #: Silence for this long and the arm holds where it is.
 WATCHDOG_TIMEOUT_S = 0.5
 
-#: Record each take-control session as an episode, to the cloud
-#: (billed). If the cloud recorder is not up within 90 s, it records on this
-#: machine instead, under ./sessions.
-RECORD = False
 
 # ───────────────────────────────────────────────────────────────────────────
 
@@ -90,13 +86,19 @@ def works(handle) -> bool:
 
     `available_cameras()` lists every V4L2 capture node, which on a Pi
     includes the hardware codec and the image pipeline. Neither is a camera.
+
+    Two tries, back to back: some cameras (the Xitech USB Camera) fail their
+    first start after idle and take one made straight after.
     """
     import cv2
-    cap = (cv2.VideoCapture(handle, cv2.CAP_V4L2)
-           if sys.platform.startswith("linux") else cv2.VideoCapture(handle))
-    ok = cap.isOpened() and cap.read()[0]
-    cap.release()
-    return ok
+    for _ in range(2):
+        cap = (cv2.VideoCapture(handle, cv2.CAP_V4L2)
+               if sys.platform.startswith("linux") else cv2.VideoCapture(handle))
+        ok = cap.isOpened() and cap.read()[0]
+        cap.release()
+        if ok:
+            return True
+    return False
 
 
 def _handle(d):
@@ -188,7 +190,11 @@ def explain(exc: Exception) -> SystemExit | None:
 
 TOKEN = need("ZERORUNTIME_AUTH_TOKEN", "your access token")
 MEETING_ID = need("ZERORUNTIME_MEETING_ID", "the room the policy will join")
+#: Control loop rate, and the camera frame rate. The policy sends at its own
+#: rate; the follower moves toward its newest target CONTROL_HZ times a second.
+CONTROL_HZ = int(os.getenv("ZERORUNTIME_CONTROL_HZ", "200"))
 FPS = int(os.getenv("ZERORUNTIME_FPS", "30"))
+SLEW = MAX_SPEED / CONTROL_HZ
 
 
 def main() -> None:
@@ -217,14 +223,17 @@ def main() -> None:
         MEETING_ID,
         robot=arm,
         token=TOKEN,
+        control_hz=CONTROL_HZ,
         safety=SafetyConfig(
             slew=SLEW,
             watchdog_timeout_s=WATCHDOG_TIMEOUT_S,
             # HOLD, not TORQUE_OFF: cutting torque drops a loaded arm.
             on_starvation=FailsafeAction.HOLD,
         ),
-        cloud_recording=True,
-        record="./sessions" if RECORD else None,
+        # True records each take-control session to the cloud (billed).
+        # End-to-end encryption (ZERORUNTIME_E2EE_KEY) turns it off, with a
+        # warning.
+        cloud_recording=False,
     )
 
     @follower.on_safe_state
@@ -239,10 +248,11 @@ def main() -> None:
     print(f"  joints  {follower.joints}")
     for label, handle in cameras.items():
         print(f"  camera  {label:<16} {str(handle).split('/')[-1][:44]}")
-    print(f"  slew    {SLEW} per tick ({SLEW * FPS:.0f} units/s at {FPS} Hz)")
+    print(f"  rates   control {CONTROL_HZ} Hz, cameras {FPS} fps, "
+          f"max speed {MAX_SPEED:.0f} units/s")
 
     try:
-        follower.run(hz=FPS)      # start(), loop, stop() -- ctrl-c is handled
+        follower.run(hz=CONTROL_HZ)      # start(), loop, stop() -- ctrl-c is handled
     except Exception as exc:
         raise explain(exc) or exc
 

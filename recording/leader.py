@@ -44,14 +44,14 @@ from lerobot.teleoperators.so_leader import SO101Leader, SO101LeaderConfig
 from zeroruntime.teleops import NotAligned
 from zeroruntime.teleops.adapters.lerobot import SO101LeaderAdapter
 
-from config import (FPS, MEETING_ID, TOKEN, calibration_id, device,
+from config import (CONTROL_HZ, MEETING_ID, TOKEN, calibration_id, device,
                     explain)
 
 # ── Settings ───────────────────────────────────────────────────────────────
 
 #: Don't arm until the two arms are this close. None arms immediately,
 #: and the follower then travels to the leader's pose at full slew.
-ALIGN = None  # arms immediately
+ALIGN = 15
 
 #: Bounded, or a gate that never opens reads as a hang.
 ALIGN_TIMEOUT_S = 120.0
@@ -141,6 +141,7 @@ def main() -> None:
         # jump to meet a leader standing somewhere else.
         max_misalignment=ALIGN,
         sync_buffer_ms=SYNC_BUFFER_MS,
+        control_hz=CONTROL_HZ,
     )
 
     try:
@@ -162,6 +163,8 @@ def main() -> None:
 
     try:
         if not remote.claim_control():
+            if remote.denied_reason == "estopped":
+                sys.exit(1)   # the SDK said why: restart the follower
             sys.exit(f"no lease in {MEETING_ID}.\n"
                      f"  Usually no follower is in the room -- start "
                      f"follower.py on the robot\n  first. Otherwise another "
@@ -179,7 +182,7 @@ def main() -> None:
         print(KEYS)
 
         with Keys() as keys:
-            for _ in remote.ticks(hz=FPS):
+            for _ in remote.ticks(hz=CONTROL_HZ):
                 remote.observation()  # synced joints + pixels; arms the echo too
                 k = keys.get()
                 if k == "n" and not episode:
@@ -206,8 +209,8 @@ def main() -> None:
             remote.request_episode("end", success=None)   # quit mid-episode = discard
             counts["discarded"] += 1
             try:                  # a few more ticks so the close reaches the follower
-                for i in remote.ticks(hz=FPS):
-                    if i >= FPS // 2:
+                for i in remote.ticks(hz=CONTROL_HZ):
+                    if i >= CONTROL_HZ // 2:
                         break
             except KeyboardInterrupt:
                 pass

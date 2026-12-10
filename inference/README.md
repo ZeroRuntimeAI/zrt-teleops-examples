@@ -27,7 +27,7 @@ it and it works.
 
 ## Needs
 
-- `pip install -U "zeroruntime-teleops[lerobot]" "lerobot[smolvla]==0.6.1" python-dotenv opencv-python-headless`
+- `pip install -U "zeroruntime-teleops[lerobot]>=0.2.0" "lerobot[smolvla]==0.6.1" python-dotenv opencv-python-headless`
 - A room id and a token, the same on both hosts
 
 ```bash
@@ -113,10 +113,9 @@ python smolvla_leader.py
 ```
 
 Settings are a block at the top of each script rather than command-line
-flags — `ALIGN` and `SYNC_BUFFER_MS` on the leader, `SLEW`, the camera
-format and `RECORD` on the follower. `RECORD = True` records each run to the
-cloud (billed); if the cloud is not up within 90 s, it records under
-`./sessions` instead. A local copy is kept there either way.
+flags — `ALIGN` and `SYNC_BUFFER_MS` on the leader, `MAX_SPEED`, the camera
+format on the follower. Set `cloud_recording=True` in the follower to record
+each run to the cloud (billed).
 
 Ctrl-c releases the deadman: the command stream stops, the follower's
 watchdog runs out and the arm holds. The model cannot refuse that stop.

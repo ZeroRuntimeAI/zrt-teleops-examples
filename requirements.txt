@@ -1,12 +1,12 @@
 # For quickstart/:
 #   pip install -U -r requirements.txt
 
-zeroruntime-teleops
+zeroruntime-teleops>=0.2.0
 python-dotenv
 opencv-python
 
 # For so101/:
-#   pip install -U "zeroruntime-teleops[lerobot]"
+#   pip install -U "zeroruntime-teleops[lerobot]>=0.2.0"
 #
 # For inference/:
-#   pip install -U "zeroruntime-teleops[lerobot]" "lerobot[smolvla]"
+#   pip install -U "zeroruntime-teleops[lerobot]>=0.2.0" "lerobot[smolvla]"
