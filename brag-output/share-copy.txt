@@ -1,1 +1,0 @@
-This SO-101 has two drivers: a person on a leader arm, and a SmolVLA policy trained on that person's own recorded sessions. Same room, same follower, same safety limits, one Python SDK. Run the quickstart, no robot required: github.com/ZeroRuntimeAI/zrt-teleops-examples
