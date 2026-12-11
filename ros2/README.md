@@ -49,6 +49,8 @@ git clone --depth 1 --branch 0.2.2 https://github.com/JafarAbdi/feetech_ros2_dri
 git -C feetech_ros2_driver apply ../feetech-speed-acceleration.patch
 cp .env.example .env
 source /opt/ros/jazzy/setup.bash
+sudo rosdep init                                     # once per machine; skip if it says it exists
+rosdep update
 rosdep install --from-paths . --ignore-src -y
 colcon build --symlink-install
 ```
@@ -56,14 +58,20 @@ colcon build --symlink-install
 In `.env`, set your token and room id (the same on both machines), plus this
 machine's arm:
 
-- **Port:** a `/dev/serial/by-id/...` path (run `ls /dev/serial/by-id/`). It
-  survives a replug.
-- **Calibration id:** its JSON must be under
-  `~/.cache/huggingface/lerobot/calibration/`.
+- **Port** (`ZERORUNTIME_FOLLOWER_PORT` or `ZERORUNTIME_LEADER_PORT`): a
+  `/dev/serial/by-id/...` path (run `ls /dev/serial/by-id/`). It survives a
+  replug.
+- **Calibration id** (`ZERORUNTIME_FOLLOWER_ID` or `ZERORUNTIME_LEADER_ID`):
+  its JSON must be under `~/.cache/huggingface/lerobot/calibration/`.
+- **Encryption** (optional): `ZERORUNTIME_E2EE_KEY`, the same on both
+  machines. Cloud recording is off while it is set.
 
 ## Run
 
-Each machine uses two terminals.
+Three terminals: a launch terminal on each machine, and a command terminal on
+the leader machine. The follower's own commands (`start_recording`,
+`clear_estop`, `follower_leave`) need a command terminal on the follower
+machine too.
 
 **1. Launch terminal.** This starts the arm and joins the room. Use
 `leader.launch.py` on the leader machine:
@@ -78,8 +86,11 @@ ros2 launch so101_teleop_bringup follower.launch.py
 
 Wait for the `topics: ...` line.
 
-**2. Command terminal**, on the leader machine. Line the arms up first:
-the follower jumps straight to the leader's pose.
+**2. Command terminal**, on the leader machine. `take_control` waits for the
+arms to match. Until they do, it prints each joint still off (leader minus
+follower, as a fraction of travel), and it arms once all are within
+`max_misalignment`. Move the leader to the follower's pose. Ctrl-C stops the
+wait.
 
 ```bash
 cd ~/zrt-teleops-examples/ros2 && source env.sh
@@ -98,10 +109,11 @@ the other.
 
 | Command | Machine | What it does |
 |---|---|---|
-| `take_control` / `release_control` | leader | Start / stop driving. `take_control` waits for the arms to match, printing each joint still off as you move |
-| `estop` / `clear_estop` | either | Emergency-stop the follower / release it |
-| `start_recording` / `stop_recording` | follower | Start / stop the cloud recording (billed; needs `cloud_recording: true`) |
-| `start_episode ["task"]` / `end_episode [success\|fail]` | leader | Start / end an episode while the follower is recording. The only way one starts: `take_control` does not |
+| `take_control` / `release_control` | leader | Start / stop driving. `take_control` waits for the arms to match, printing each joint still off as you move. After a network drop of more than 10 s the leader takes control back by itself, once the arms match again |
+| `estop` | either | Emergency-stop the follower. It stays stopped until `clear_estop` |
+| `clear_estop` | follower | Release the e-stop, then `take_control` again. From the leader machine it works only on the same network |
+| `start_recording` / `stop_recording` | follower | Start / stop the cloud recording (billed). Needs `cloud_recording: true` in `bridge.yaml`, which also starts it when the follower joins |
+| `start_episode ["task"]` / `end_episode [success\|fail]` | leader | Start / end an episode while the follower is recording; the follower's terminal confirms it. A task stays for the next episodes. The only way one starts: `take_control` does not |
 | `follower_leave` / `follower_join` | follower | Leave the room with the arm holding / rejoin |
 | `leader_leave` / `leader_join` | leader | Leave the room / rejoin |
 
@@ -112,11 +124,22 @@ line it prints into `.env`.
 Tuning lives in [`bringup/config/bridge.yaml`](bringup/config/bridge.yaml).
 `max_norm_step` is the follower's speed limit, and `max_misalignment` (shipped
 at `0.075`, the Python examples' `ALIGN = 15`) makes `take_control` wait until
-the arms line up; `0.0` turns it off.
+the arms line up; `0.0` turns it off. It also holds the follower after any
+stop, such as a network drop, until the leader is back within it; the leader's
+launch terminal names the joint that is off.
 
-[`env.sh`](env.sh) has more commands: running in the background
-(`follower_up`), testing without arms (`follower_mock`, `fake_leader`), and
-watching events (`follower_events`).
+[`env.sh`](env.sh) has more commands:
+
+- **In the background**, instead of `ros2 launch`: `follower_up` / `leader_up`
+  start the arm and the bridge and return once joined, `follower_logs` /
+  `leader_logs` follow the bridge, `follower_down` / `leader_down` leave the
+  room with the arm still running, and `follower_off` / `leader_off` stop
+  everything (on the follower, torque goes off).
+- **Without arms:** `follower_mock` (mock hardware), `leader_mock` fed by
+  `fake_leader [radians]`, and `watch_follower` to see the commands sent.
+- **Watching:** `follower_events` / `leader_events` (events as they happen),
+  `follower_stats` / `leader_stats` (once a second), and `bridge_logs`, this
+  machine's bridge lines from the newest `ros2 launch`.
 
 ## Policy mode
 
@@ -162,10 +185,10 @@ docker compose stop follower        # same as Ctrl-C: torque off, support the ar
 |---|---|
 | `zrt-teleops-ros2-... not found` | `source ~/ros2-venv/bin/activate` |
 | `usb_port ... does not exist` | The arm is unplugged. Use its `/dev/serial/by-id/...` path |
-| `robot_id is required and empty` | Set the calibration id in `.env` |
+| `'robot_id' is required and empty` | Set the calibration id in `.env` |
 | Every servo `Read timeout` | Turn on the arm's power supply |
 | `no grant within 5.0s` | The follower isn't in the room. Check its launch terminal and that both `.env` files have the same room id |
-| The wrist turns half a turn on `take_control` | The two wrists were calibrated differently. Recalibrate both the same way |
+| `take_control` shows `wrist_roll` far off while the wrists look the same | The two wrists were calibrated differently. Recalibrate both the same way |
 | Join fails with status 404 | The room id doesn't exist. [Create one](../README.md#credentials) |
 
 More in the [SO-101 on ROS 2 guide](https://docs.zeroruntime.ai/robotics/integrations/ros2/so101).

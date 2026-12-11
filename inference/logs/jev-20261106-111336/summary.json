@@ -1,0 +1,42 @@
+{
+ "mode": "steer",
+ "started": 1793943817.8701482,
+ "outcome": "aborted",
+ "success": false,
+ "t_end": 53.2,
+ "grasp_attempts": 20,
+ "recoveries": [],
+ "would_act": 41,
+ "chunk_ms": {
+  "n": 22,
+  "p50": 1543,
+  "p90": 1690
+ },
+ "chunks": 22,
+ "jev_ms": {
+  "n": 56,
+  "p50": 392,
+  "p90": 570
+ },
+ "jev_ticks": 56,
+ "jev_cost": 0.00776,
+ "steer": {
+  "judged": 21,
+  "edited": 4,
+  "miss_cm": {
+   "n": 21,
+   "p50": 12,
+   "p90": 15
+  },
+  "after_cm": {
+   "n": 4,
+   "p50": 0,
+   "p90": 0
+  },
+  "ms": {
+   "n": 21,
+   "p50": 310,
+   "p90": 399
+  }
+ }
+}

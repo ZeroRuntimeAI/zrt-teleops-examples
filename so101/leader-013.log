@@ -1,0 +1,8 @@
+[zeroruntime] warning: video from "cam2" carries no capture timestamps, so its frames cannot be lined up with the robot's joint readings
+[zeroruntime] warning: video from "cam1" carries no capture timestamps, so its frames cannot be lined up with the robot's joint readings
+[zeroruntime] warning: video from "cam0" carries no capture timestamps, so its frames cannot be lined up with the robot's joint readings
+no lease in u31f-7w5c-0850.
+  Usually no follower is in the room -- start follower.py on the robot
+  first. Otherwise another leader holds control, or the follower is a
+  different shape: quickstart/follower.py announces degrees in
+  declaration order, an SO-101 announces normalized and sorted.

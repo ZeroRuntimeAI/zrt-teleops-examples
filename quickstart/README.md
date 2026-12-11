@@ -37,6 +37,9 @@ with the same `.env`.
 Now press Ctrl-C on the leader. The follower reports `state: holding` and
 stays where it is. That's how a real arm behaves when the operator disconnects.
 
+If a network drop costs the leader control, it prints `taking control back`
+and claims it again.
+
 ## Things to try
 
 Edit the constants at the top of each script:
@@ -52,7 +55,8 @@ To connect your own robot or input device, start from these two files.
 
 | Problem | Fix |
 |---|---|
-| `no control: ... never answered` | Start `follower.py` first, with the same room id in both `.env` files |
+| `no control: ... never answered` | Start `follower.py` first, with the same room id (and `ZERORUNTIME_E2EE_KEY`, if set) in both `.env` files |
+| `leaving: clear the e-stop on the robot` | Something e-stopped the robot. Restarting `follower.py` clears it; then start `leader.py` again |
 | `cameras need opencv` | `pip install opencv-python`, or set `MAX_CAMERAS = 0` |
 | macOS: a camera won't open | Allow camera access for your terminal in System Settings → Privacy & Security → Camera |
 

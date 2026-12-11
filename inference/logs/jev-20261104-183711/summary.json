@@ -1,0 +1,44 @@
+{
+ "mode": "control",
+ "started": 1793797632.7989771,
+ "outcome": "gave_up",
+ "success": false,
+ "t_end": 86.6,
+ "grasp_attempts": 11,
+ "recoveries": [
+  {
+   "t_ep": 18.1,
+   "kind": "back_off",
+   "grasp_at": 13.3
+  },
+  {
+   "t_ep": 32.4,
+   "kind": "back_off",
+   "grasp_at": 28.0
+  },
+  {
+   "t_ep": 45.3,
+   "kind": "go_home",
+   "grasp_at": 41.0
+  },
+  {
+   "t_ep": 70.6,
+   "kind": "go_home",
+   "grasp_at": 66.0
+  }
+ ],
+ "would_act": 64,
+ "chunk_ms": {
+  "n": 27,
+  "p50": 1287,
+  "p90": 1501
+ },
+ "chunks": 27,
+ "jev_ms": {
+  "n": 90,
+  "p50": 376,
+  "p90": 679
+ },
+ "jev_ticks": 90,
+ "jev_cost": 0.01247
+}
