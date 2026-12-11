@@ -15,7 +15,7 @@ If this works, your token, room and network are ready for a real arm.
 ## Needs
 
 - Python 3.10+ and `pip install -U -r requirements.txt` from the repo root.
-- A token and a room id: [root README, step 1](../README.md#1-get-a-token-and-a-room-id).
+- A token and a room id: [root README, Credentials](../README.md#credentials).
 
 ## Run
 
@@ -37,6 +37,9 @@ with the same `.env`.
 Now press Ctrl-C on the leader. The follower reports `state: holding` and
 stays where it is. That's how a real arm behaves when the operator disconnects.
 
+If a network drop costs the leader control, it prints `taking control back`
+and claims it again.
+
 ## Things to try
 
 Edit the constants at the top of each script:
@@ -46,14 +49,14 @@ Edit the constants at the top of each script:
 - `MAX_CAMERAS = 0` in `follower.py`: joints only, no video.
 - `SWEEP`, `SWEEP_HZ` in `leader.py`: a bigger or faster motion.
 
-To connect your own robot or input device, start from these two files. See
-[Build your own](../README.md#build-your-own).
+To connect your own robot or input device, start from these two files.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| `no control: ... never answered` | Start `follower.py` first, with the same room id in both `.env` files |
+| `no control: ... never answered` | Start `follower.py` first, with the same room id (and `ZERORUNTIME_E2EE_KEY`, if set) in both `.env` files |
+| `leaving: clear the e-stop on the robot` | Something e-stopped the robot. Restarting `follower.py` clears it; then start `leader.py` again |
 | `cameras need opencv` | `pip install opencv-python`, or set `MAX_CAMERAS = 0` |
 | macOS: a camera won't open | Allow camera access for your terminal in System Settings → Privacy & Security → Camera |
 

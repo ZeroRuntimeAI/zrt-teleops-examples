@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Installs the dependencies and builds the SO-101 servo driver and the bringup
+# package into ./install. Safe to run again.
+set -eo pipefail
+cd "$(dirname "$0")"
+
+# The servo driver, with each joint's speed and acceleration taken from
+# bringup/urdf/so101.urdf.xacro (feetech-speed-acceleration.patch). The
+# released package fixes both, and the follower then trails the leader.
+if [ ! -d feetech_ros2_driver ]; then
+    git clone --quiet --depth 1 --branch 0.2.2 https://github.com/JafarAbdi/feetech_ros2_driver
+    git -C feetech_ros2_driver apply ../feetech-speed-acceleration.patch
+fi
+
+source /opt/ros/jazzy/setup.bash
+[ -e /etc/ros/rosdep/sources.list.d/20-default.list ] || sudo rosdep init
+rosdep update
+rosdep install --from-paths . --ignore-src -y
+colcon build --symlink-install

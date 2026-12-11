@@ -18,7 +18,8 @@ a laptop, add --num-steps 5.
 Start follower.py on the robot first. When the leader takes control, the arm
 moves smoothly to the pose the training episodes started from, then the
 policy takes over. Inference runs while the arm moves, so a slow GPU never
-makes the arm stop and wait.
+makes the arm stop and wait. Control lost to a network drop is taken back and
+the policy replans from where the arm held; an e-stopped robot ends the script.
 
 Camera names, joint order and the control rate are read from the checkpoint
 and its dataset, and printed at startup. Check those lines before arming.
@@ -823,39 +824,72 @@ def warm_up(predict_chunk) -> None:
     print(f"  warm-up {time.monotonic() - t:.1f}s", flush=True)
 
 
+def robot_pose(leader) -> dict:
+    """The follower's joints as it last reported them."""
+    t0 = time.monotonic()
+    while True:
+        obs = leader.observation()
+        joints = dict(obs.joints)
+        for f in obs.images.values():
+            f.release()
+        if set(JOINTS) <= set(joints):
+            return {j: joints[j] for j in JOINTS}
+        if time.monotonic() - t0 > 15:
+            raise SystemExit("no joint state from the follower in 15 s")
+        time.sleep(0.05)
+
+
+#: The runtime says the robot is e-stopped; this says what to do.
+ESTOPPED = ("leaving: clear the e-stop on the robot (restart follower.py), "
+            "then run this again")
+
+
+def refused(leader, s: Settings):
+    """What to exit with when control is refused."""
+    why = leader.denied_reason
+    if why == "estopped":
+        return ESTOPPED
+    if why == "held":
+        return ("no control: another leader holds it. If a previous leader "
+                "crashed, restart follower.py.")
+    if why and why.startswith("e2ee"):
+        return f"no control ({why}): set the same ZERORUNTIME_E2EE_KEY on both machines"
+    if why:
+        return f"no control: refused ({why})"
+    return (f"no control: no follower answered in {s.meeting_id}. Start follower.py\n"
+            "  first, with the same room id (and ZERORUNTIME_E2EE_KEY, if set).")
+
+
+def take_back(leader, reason: str) -> None:
+    """Control was lost (the SDK has printed why): the room was down past its
+    10 s grace, or the robot dropped our lease. Claim it again."""
+    if leader.robot_safe_state == "estopped":
+        raise SystemExit(ESTOPPED)
+    if reason == "reassigned":
+        raise SystemExit("control was handed to another operator")
+    print("taking control back", flush=True)
+    while not leader.claim_control(timeout_s=10):
+        if leader.denied_reason == "estopped":
+            raise SystemExit(ESTOPPED)
+        print("  no lease yet -- is follower.py still running? retrying", flush=True)
+
+
 def drive(predict_chunk, s: Settings) -> None:
     warm_up(predict_chunk)
     leader = make_leader(s)
-
-    @leader.on_ready
-    def _(desc):
-        print(f"robot online: {desc.robot_id}, schema {desc.schema_hash}")
-
     leader.start()
+    print(f"joined {s.meeting_id}, asking the follower for control")
     stop, ready = threading.Event(), threading.Event()
     worker = None
     try:
         if not leader.claim_control(timeout_s=10):
-            if leader.denied_reason == "estopped":
-                raise SystemExit(1)   # the SDK said why: restart the follower
-            raise SystemExit(f"no control: no follower answered in {s.meeting_id}\n"
-                             f"  start follower.py first, with the same room id. If a "
-                             f"previous leader crashed, restart the follower.")
+            raise SystemExit(refused(leader, s))
         print(f"control granted, schema {leader.schema}")
+        lost = []                 # registered after the grant: startup refusals exit above
+        leader.on_control_denied(lost.append)
 
         # Hold the current pose until there is something better to send.
-        t0 = time.monotonic()
-        while True:
-            obs = leader.observation()
-            joints = dict(obs.joints)
-            for f in obs.images.values():
-                f.release()
-            if set(JOINTS) <= set(joints):
-                break
-            if time.monotonic() - t0 > 15:
-                raise SystemExit("no joint state from the follower in 15 s")
-            time.sleep(0.05)
-        start = {j: joints[j] for j in JOINTS}
+        start = robot_pose(leader)
         leader.set_action(start)
         print("start   " + "  ".join(f"{j}={start[j]:+.1f}" for j in LEROBOT_ORDER))
 
@@ -878,6 +912,19 @@ def drive(predict_chunk, s: Settings) -> None:
                   f"(keep the workspace clear)", flush=True)
         phase, t_phase, t_arm, driving = ("home" if dur else "settle"), time.monotonic(), 0.0, False
         for i in leader.ticks(hz=s.fps):
+            if lost:
+                if worker is not None:          # its plan predates the drop
+                    stop.set()
+                    worker.join(timeout=2.0)
+                take_back(leader, lost[-1])
+                lost.clear()                    # refusals met while taking it back
+                leader.set_action(robot_pose(leader))
+                leader.hold_deadman(True)
+                print("control back: the arm holds until the next chunk", flush=True)
+                if worker is not None:          # replan from here, faded in
+                    stop, ready = threading.Event(), threading.Event()
+                    start_policy()
+                    driving, t_arm = False, time.monotonic()
             now = time.monotonic()
             if phase == "home":
                 tau = min(1.0, (now - t_phase) / dur)

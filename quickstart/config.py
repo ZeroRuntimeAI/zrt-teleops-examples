@@ -25,8 +25,6 @@ MEETING_ID = os.getenv("ZERORUNTIME_MEETING_ID")
 CONTROL_HZ = int(os.getenv("ZERORUNTIME_CONTROL_HZ", "200"))
 FPS = int(os.getenv("ZERORUNTIME_FPS", "30"))
 
-# By name, not a bare subscript: these are read at import, so this message
-# is all a reader gets.
 if not TOKEN:
     raise SystemExit("set ZERORUNTIME_AUTH_TOKEN -- your access token\n" + fix())
 if not MEETING_ID:

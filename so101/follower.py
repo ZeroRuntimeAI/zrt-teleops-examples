@@ -28,12 +28,13 @@ that changes per run rather than per rig.
 
 import os
 import sys
+import time
 
 from lerobot.cameras.opencv import OpenCVCameraConfig
 from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
 
-from zeroruntime.teleops import (FailsafeAction, SafetyConfig,
-                             available_cameras)
+from zeroruntime.teleops import (FailsafeAction, SafeState, SafetyConfig,
+                                 available_cameras)
 from zeroruntime.teleops.adapters.lerobot import SO101FollowerAdapter
 
 from config import (CONTROL_HZ, FPS, MAX_SPEED, MEETING_ID, SLEW, TOKEN, calibration_id,
@@ -46,8 +47,8 @@ def works(handle) -> bool:
     `available_cameras()` lists every V4L2 capture node, which on a Pi
     includes the hardware codec and the image pipeline. Neither is a camera.
 
-    Two tries, back to back: some cameras (the Xitech USB Camera) fail their
-    first start after idle and take one made straight after.
+    Two tries, back to back: some USB cameras fail their first start after
+    idle and take one made straight after.
     """
     import cv2
     for _ in range(2):
@@ -73,17 +74,9 @@ def find_cameras() -> dict:
 def _handle(d):
     """What to OPEN the camera with: an index on macOS, /dev/videoN on Linux.
 
-    Not `d.path`. That is the /dev/v4l/by-path symlink, which is the right
-    thing to IDENTIFY a camera by -- it names the USB port, so it survives a
-    replug where /dev/videoN does not -- but some OpenCV builds, the Jetson's
-    among them, refuse to open a capture device by filename at all:
-
-        VIDEOIO(V4L2): backend is generally available but can't be used to
-        capture by name
-
-    Every camera then fails `works()`, the list comes back empty, and the
-    error blames the port names, which were fine. So: match on the symlink,
-    open what it points at.
+    Not `d.path`, the /dev/v4l/by-path symlink: some OpenCV builds refuse to
+    open a device by that name ("VIDEOIO(V4L2): ... can't be used to capture
+    by name"). So match on the symlink, open what it points at.
     """
     if sys.platform == "darwin":
         return int(d.name)
@@ -106,9 +99,10 @@ CAMERA_LABELS: list[str] = []
 #: What each camera is asked for.
 WIDTH, HEIGHT = 640, 480
 
-#: Not optional with two cameras on one USB 2.0 bus: raw YUYV is ~18 MB/s
-#: each and the second camera fails to open.
-FOURCC = "MJPG"
+#: Camera pixel format. None is auto: MJPG, which two cameras on one USB 2.0
+#: bus need (raw YUYV is ~18 MB/s each), and raw YUYV only for a camera
+#: without MJPG. "MJPG" or "YUYV" forces one.
+FOURCC = None
 
 #: Silence for this long and the arm holds where it is.
 WATCHDOG_TIMEOUT_S = 0.5
@@ -117,9 +111,15 @@ WATCHDOG_TIMEOUT_S = 0.5
 # ───────────────────────────────────────────────────────────────────────────
 
 
+
+#: Why the robot let go of control, in words.
+RELEASED = {"released": "", "holder_left": " (the leader left)",
+            "reassigned": " (handed to another leader)",
+            "transport:reconnecting": " (this robot's room was down past the 10 s grace)"}
+
+
 def main() -> None:
-    # Here, not at import: this opens each device briefly to see whether it
-    # is really a camera, and importing a module should open nothing.
+    # Opens each device briefly, to keep only real cameras.
     cameras = find_cameras()
 
     port = device("ZERORUNTIME_FOLLOWER_PORT",
@@ -160,20 +160,47 @@ def main() -> None:
         video_codec=os.getenv("ZERORUNTIME_VIDEO_CODEC") or "vp8",
     )
 
+    @follower.on_ready
+    def _(desc):
+        print(f"robot ready in {MEETING_ID}, waiting for a leader")
+
     @follower.on_safe_state
     def _(state, reason):
-        print(f"  safety: {state.value}" + (f" ({reason.value})" if reason else ""))
+        if state is SafeState.ESTOPPED:   # the runtime prints the e-stop itself
+            print("  to clear the e-stop, restart follower.py")
+        else:
+            print(f"  safety: {state.value}" + (f" ({reason.value})" if reason else ""))
+
+    @follower.on_control_granted
+    def _(lease, holder):
+        print(f"  control granted to {holder}")
+
+    @follower.on_control_released
+    def _(lease, why):
+        if why != "estop":        # the runtime says that one
+            print("  control released" + RELEASED.get(why, f" ({why})"))
+
+    rejected = {}
 
     @follower.on_rejected
     def _(seq, why):
-        # An older command overtaken by a newer one, or a repeat: the network
-        # delivered out of order and the newer command already won. Harmless,
-        # and counted in the stats.
-        if why in ("reorder", "duplicate"):
-            return
-        print(f"  rejected seq={seq}: {why}")
+        # Reordered and repeated commands are harmless: the newer one already
+        # won. Anything else (late commands, say) can come every tick, so at
+        # most one line per reason every 5 s; the stats count them all.
+        now = time.monotonic()
+        if why not in ("reorder", "duplicate") and now - rejected.get(why, 0) > 5:
+            rejected[why] = now
+            print(f"  rejected seq={seq}: {why}")
 
-    print(f"robot ready in {MEETING_ID}")
+    @follower.on_recording_state
+    def _(state, detail):
+        print(f"  cloud recording: {state}" + (f" ({detail})" if detail else ""))
+
+    @follower.on_episode
+    def _(action, eid, extra):
+        print(f"  episode {eid} {'started' if action == 'start' else 'ended'}")
+
+    print(f"robot {follower.robot_id}")
     print(f"  joints  {follower.joints}")
     for label, handle in cameras.items():
         print(f"  camera  {label:<16} {str(handle).split('/')[-1][:44]}")

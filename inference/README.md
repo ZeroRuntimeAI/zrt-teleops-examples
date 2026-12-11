@@ -27,8 +27,9 @@ it and it works.
 
 ## Needs
 
-- `pip install -U "zeroruntime-teleops[lerobot]>=0.2.0" "lerobot[smolvla]==0.6.1" python-dotenv opencv-python-headless`
-- A room id and a token, the same on both hosts
+- Python 3.12+ and `pip install -U "zeroruntime-teleops[lerobot]>=0.2.0" "lerobot[smolvla]==0.6.1" python-dotenv opencv-python-headless`
+- A room id and a token, the same on both hosts (and `ZERORUNTIME_E2EE_KEY`,
+  if you use end-to-end encryption)
 
 ```bash
 cp .env.example .env
@@ -57,9 +58,11 @@ ZERORUNTIME_DATASET_ROOT=zero-runtime/so101_pick_place_bowl
 ```
 
 The task must be that sentence, word for word: it is the one task the
-checkpoint was trained on. The rate (10 Hz) and joint order are read from
-its training dataset,
+checkpoint was trained on. The rate (10 Hz), the joint order and the start
+pose are read from its training dataset,
 [`zero-runtime/so101_pick_place_bowl`](https://huggingface.co/datasets/zero-runtime/so101_pick_place_bowl).
+When the leader takes control, the arm first moves to that start pose, then
+the policy takes over; `--home current` skips the move.
 Leave that line out and the leader falls back to the dataset named inside the
 checkpoint, and to 30 Hz if it cannot find one; the startup lines say which.
 
@@ -89,11 +92,11 @@ ZERORUNTIME_POLICY_PATH=123e4567-e89b-42d3-a456-426614174000
 ```
 
 or pass `--policy <id>`. The leader downloads the checkpoint once with your
-`ZERORUNTIME_AUTH_TOKEN` into `~/.cache/zeroruntime/policies/<id>/`; later
-runs start from the cache. The rate, joint order and task come from the
-training job, so `ZERORUNTIME_TASK` and `ZERORUNTIME_DATASET_ROOT` can stay
-empty; set `ZERORUNTIME_TASK` only to override it. The training job must have
-finished.
+`ZERORUNTIME_AUTH_TOKEN` into `~/.cache/zeroruntime/policies/<id>/`
+(`ZERORUNTIME_CACHE` moves it); later runs start from the cache. The rate,
+joint order and task come from the training job, so `ZERORUNTIME_TASK` and
+`ZERORUNTIME_DATASET_ROOT` can stay empty; set `ZERORUNTIME_TASK` only to
+override it. The training job must have finished.
 
 The dashboard does not serve the training episodes, so the arm starts from
 where it is. Pass `--home` with a pose to move there first.
@@ -109,13 +112,20 @@ python follower.py
 On the machine running the model:
 
 ```bash
+python smolvla_leader.py --check   # once per machine: times inference, no robot
 python smolvla_leader.py
 ```
 
-Settings are a block at the top of each script rather than command-line
-flags — `ALIGN` and `SYNC_BUFFER_MS` on the leader, `MAX_SPEED`, the camera
-format on the follower. Set `cloud_recording=True` in the follower to record
-each run to the cloud (billed).
+The follower's settings are a block at the top of `follower.py`
+(`MAX_SPEED`, the camera format); the leader's are flags and `.env` lines,
+listed by `python smolvla_leader.py --help`. Set `cloud_recording=True` in the
+follower to record each run to the cloud (billed). End-to-end encryption
+turns cloud recording off.
+
+If control is lost to a network drop, the leader takes it back by itself and
+the policy replans from where the arm held. If the robot is e-stopped, the
+leader exits: restart `follower.py` to clear the e-stop, then run the leader
+again.
 
 Ctrl-c releases the deadman: the command stream stops, the follower's
 watchdog runs out and the arm holds. The model cannot refuse that stop.

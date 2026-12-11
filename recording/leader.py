@@ -6,8 +6,10 @@ Leader host -- run this on the machine holding the leader arm.
 `leader` is an ordinary lerobot Teleoperator, unmodified.
 `SO101LeaderAdapter` wraps it and owns the network session.
 
-Arms as soon as control is granted, unless ALIGN is set. Ctrl-c releases
-the deadman -- the far arm holds position, it does not fall.
+Arms once your arm is within ALIGN of the follower's pose. Control lost to a
+network drop is taken back the same way, and a demo it cut is discarded; an
+e-stopped robot ends the script. Ctrl-c releases the deadman -- the far arm
+holds position, it does not fall.
 
 Needs ZERORUNTIME_AUTH_TOKEN, ZERORUNTIME_MEETING_ID, ZERORUNTIME_LEADER_ID,
 ZERORUNTIME_LEADER_PORT -- see .env.example.
@@ -23,7 +25,9 @@ RECORDING EPISODES -- single keypresses, no Enter:
 Every episode carries ZERORUNTIME_TASK (from .env), the text a policy trained on
 it is told, e.g. "pick up the cube"; n refuses to start without it. Teleop keeps
 running between episodes: s/f/d only close the episode, so you can bring the
-arm back to its rest pose and press n for the next one.
+arm back to its rest pose and press n for the next one. Episodes are recorded
+only while follower.py records (cloud_recording=True there); its terminal
+confirms each one.
 
 SETTINGS -- edit the block below the imports:
 
@@ -32,6 +36,7 @@ SETTINGS -- edit the block below the imports:
     SYNC_BUFFER_MS  how long to hold a frame for joint interpolation
 """
 
+import math
 import os
 import select
 import sys
@@ -66,6 +71,9 @@ TASK = os.getenv("ZERORUNTIME_TASK", "")
 # ───────────────────────────────────────────────────────────────────────────
 
 KEYS = "n new · s save · f failed · d discard · q quit"
+#: The runtime says the robot is e-stopped; this says what to do.
+ESTOPPED = ("leaving: clear the e-stop on the robot (restart follower.py), "
+            "then run this again")
 
 
 def _progress():
@@ -124,6 +132,65 @@ def arm(remote) -> bool:
         return False
 
 
+def refused(remote):
+    """What to exit with when control is refused."""
+    why = remote.denied_reason
+    if why == "estopped":
+        return ESTOPPED
+    if why == "held":
+        return "no control: another leader is driving this robot"
+    if why and why.startswith("e2ee"):
+        return f"no control ({why}): set the same ZERORUNTIME_E2EE_KEY on both machines"
+    if why:
+        return f"no control: refused ({why})"
+    return (f"no control: no follower answered in {MEETING_ID}. Start follower.py\n"
+            "  first, with the same room id (and ZERORUNTIME_E2EE_KEY, if set).")
+
+
+def report_alignment(remote) -> None:
+    """After any stop -- a drop, the watchdog, an e-stop -- the far arm waits
+    for yours to come back within ALIGN before it follows again."""
+    waiting = False
+
+    @remote.on_align_required
+    def _(delta):
+        nonlocal waiting
+        worst = max(delta, default=None, key=lambda j: (
+            math.inf if math.isnan(delta[j]) else abs(delta[j])))
+        # Every resume asks, already aligned or not; only an arm that is off
+        # (and a robot that is not e-stopped) is worth a line.
+        waiting = (worst is not None and remote.robot_safe_state != "estopped"
+                   and not abs(delta[worst]) <= ALIGN)
+        if waiting:
+            print(f"the far arm stopped: move yours back to it "
+                  f"({worst} is off by {delta[worst]:+.1f}, ALIGN {ALIGN})")
+
+    @remote.on_aligned
+    def _():
+        nonlocal waiting
+        if waiting:
+            waiting = False
+            print("back within ALIGN: the far arm follows again")
+
+
+def take_back(remote, reason: str) -> None:
+    """Control was lost (the SDK has printed why): the room was down past its
+    10 s grace, or the robot dropped our lease. Claim it again and re-arm
+    through the same ALIGN gate."""
+    if remote.robot_safe_state == "estopped":
+        sys.exit(ESTOPPED)
+    if reason == "reassigned":
+        sys.exit("control was handed to another operator")
+    print("taking control back")
+    while not remote.claim_control():
+        if remote.denied_reason == "estopped":
+            sys.exit(ESTOPPED)
+        print("  no lease yet -- is follower.py still running? retrying")
+    while not arm(remote):
+        pass
+    print("armed again. the far arm is tracking your leader.")
+
+
 def main() -> None:
     port = device("ZERORUNTIME_LEADER_PORT",
                   "the serial port of the leader arm; "
@@ -137,8 +204,6 @@ def main() -> None:
         MEETING_ID,
         teleop=leader,
         token=TOKEN,
-        # Unset means arming never blocks. Set it and the far arm cannot
-        # jump to meet a leader standing somewhere else.
         max_misalignment=ALIGN,
         sync_buffer_ms=SYNC_BUFFER_MS,
         control_hz=CONTROL_HZ,
@@ -149,6 +214,7 @@ def main() -> None:
     except Exception as exc:
         raise explain(exc) or exc
     remote.start()                # join the room
+    print(f"joined {MEETING_ID}, asking the follower for control")
 
     episode, armed = False, False
     counts = {"saved": 0, "failed": 0, "discarded": 0}
@@ -163,15 +229,7 @@ def main() -> None:
 
     try:
         if not remote.claim_control():
-            if remote.denied_reason == "estopped":
-                sys.exit(1)   # the SDK said why: restart the follower
-            sys.exit(f"no lease in {MEETING_ID}.\n"
-                     f"  Usually no follower is in the room -- start "
-                     f"follower.py on the robot\n  first. Otherwise another "
-                     f"leader holds control, or the follower is a\n"
-                     f"  different shape: quickstart/follower.py announces "
-                     f"degrees in\n  declaration order, an SO-101 announces "
-                     f"normalized and sorted.")
+            sys.exit(refused(remote))
 
         print(f"control granted, schema {remote.schema}")
         armed = arm(remote)
@@ -180,9 +238,22 @@ def main() -> None:
         print(f"task {TASK!r}" if TASK else
               "WARNING: ZERORUNTIME_TASK is not set -- episodes get no task text")
         print(KEYS)
+        print("episodes are recorded only while follower.py records; its "
+              "terminal confirms each one")
+
+        if ALIGN is not None:
+            report_alignment(remote)
+        lost = []                 # registered after arming: startup refusals exit above
+        remote.on_control_denied(lost.append)
 
         with Keys() as keys:
             for _ in remote.ticks(hz=CONTROL_HZ):
+                if lost:
+                    if episode:       # a demo with the drop in it is no demo
+                        end("discarded", None)
+                    take_back(remote, lost[-1])
+                    lost.clear()      # refusals met while taking it back
+                    armed = True
                 remote.observation()  # synced joints + pixels; arms the echo too
                 k = keys.get()
                 if k == "n" and not episode:
