@@ -21,7 +21,7 @@ WORKDIR /ws
 COPY bringup bringup
 # The servo driver from source, with feetech-speed-acceleration.patch: the
 # released one sends every command with a fixed speed and a gentle
-# acceleration, and the follower trails the leader by ~0.4 s. See the README.
+# acceleration, and the follower trails the leader by ~0.4 s.
 COPY feetech-speed-acceleration.patch .
 RUN git clone --depth 1 --branch 0.2.2 https://github.com/JafarAbdi/feetech_ros2_driver \
     && git -C feetech_ros2_driver apply ../feetech-speed-acceleration.patch

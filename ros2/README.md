@@ -42,17 +42,8 @@ On each machine:
 ```bash
 git clone https://github.com/ZeroRuntimeAI/zrt-teleops-examples.git ~/zrt-teleops-examples
 cd ~/zrt-teleops-examples/ros2
-# The servo driver, built here with feetech-speed-acceleration.patch: the
-# released package sends every command with a fixed speed and a gentle
-# acceleration, and the follower trails a fast leader by ~0.4 s.
-git clone --depth 1 --branch 0.2.2 https://github.com/JafarAbdi/feetech_ros2_driver
-git -C feetech_ros2_driver apply ../feetech-speed-acceleration.patch
 cp .env.example .env
-source /opt/ros/jazzy/setup.bash
-sudo rosdep init                                     # once per machine; skip if it says it exists
-rosdep update
-rosdep install --from-paths . --ignore-src -y
-colcon build --symlink-install
+./build.sh            # installs the dependencies and builds the arm's driver
 ```
 
 In `.env`, set your token and room id (the same on both machines), plus this
