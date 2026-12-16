@@ -58,13 +58,14 @@ def refused(leader):
     if why == "estopped":
         return ESTOPPED
     if why == "held":
-        return "no control: another leader is driving this robot"
+        return ("no control: another leader holds it. If a previous leader "
+                "crashed, restart follower.py.")
     if why and why.startswith("e2ee"):
         return f"no control ({why}): set the same ZERORUNTIME_E2EE_KEY on both machines"
     if why:
         return f"no control: refused ({why})"
-    return ("no control: the robot never answered -- is follower.py running "
-            "in this room?")
+    return (f"no control: no follower answered in {MEETING_ID}. Start follower.py\n"
+            "  first, with the same room id (and ZERORUNTIME_E2EE_KEY, if set).")
 
 
 def take_back(leader, reason: str) -> None:

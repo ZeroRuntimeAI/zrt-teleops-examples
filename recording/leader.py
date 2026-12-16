@@ -138,7 +138,8 @@ def refused(remote):
     if why == "estopped":
         return ESTOPPED
     if why == "held":
-        return "no control: another leader is driving this robot"
+        return ("no control: another leader holds it. If a previous leader "
+                "crashed, restart follower.py.")
     if why and why.startswith("e2ee"):
         return f"no control ({why}): set the same ZERORUNTIME_E2EE_KEY on both machines"
     if why:
