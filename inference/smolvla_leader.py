@@ -918,9 +918,20 @@ def drive(predict_chunk, s: Settings) -> None:
                     worker.join(timeout=2.0)
                 take_back(leader, lost[-1])
                 lost.clear()                    # refusals met while taking it back
-                leader.set_action(robot_pose(leader))
+                pose = robot_pose(leader)
+                leader.set_action(pose)
                 leader.hold_deadman(True)
-                print("control back: the arm holds until the next chunk", flush=True)
+                if phase == "home":
+                    # The homing curve ran on while the room was down: going on
+                    # would send the home pose at once, at the follower's full
+                    # speed. Home again, from where the arm is now.
+                    start = pose
+                    dist = max(abs(home[j] - start[j]) for j in JOINTS)
+                    dur = max(s.home_min_s, dist / s.home_speed) if dist > 0.5 else 0.0
+                    phase, t_phase = ("home" if dur else "settle"), time.monotonic()
+                    print(f"control back: homing again, {dist:.0f} units, {dur:.1f}s", flush=True)
+                else:
+                    print("control back: the arm holds until the next chunk", flush=True)
                 if worker is not None:          # replan from here, faded in
                     stop, ready = threading.Event(), threading.Event()
                     start_policy()
