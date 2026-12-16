@@ -19,12 +19,10 @@ ENV PATH=/opt/venv/bin:$PATH
 
 WORKDIR /ws
 COPY bringup bringup
-# The servo driver from source, with feetech-speed-acceleration.patch: the
-# released one sends every command with a fixed speed and a gentle
-# acceleration, and the follower trails the leader by ~0.4 s.
-COPY feetech-speed-acceleration.patch .
-RUN git clone --depth 1 --branch 0.2.2 https://github.com/JafarAbdi/feetech_ros2_driver \
-    && git -C feetech_ros2_driver apply ../feetech-speed-acceleration.patch
+# The servo driver from source, patched: build.sh holds its version and the
+# patch step, so the two can't drift apart.
+COPY build.sh feetech-speed-acceleration.patch ./
+RUN ./build.sh --driver-only
 RUN . /opt/ros/jazzy/setup.sh && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
 COPY env.sh .
 # `docker compose exec <role> bash` gets the env.sh shortcuts.

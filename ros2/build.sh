@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the dependencies and builds the SO-101 servo driver and the bringup
-# package into ./install. Safe to run again.
+# package into ./install. Safe to run again. `./build.sh --driver-only` only
+# fetches and patches the driver; the Dockerfile uses that.
 set -eo pipefail
 cd "$(dirname "$0")"
 
@@ -14,6 +15,7 @@ cd "$(dirname "$0")"
 if ! git -C feetech_ros2_driver apply --reverse --check ../feetech-speed-acceleration.patch 2>/dev/null; then
     git -C feetech_ros2_driver apply ../feetech-speed-acceleration.patch
 fi
+if [ "${1:-}" = --driver-only ]; then exit 0; fi
 
 source /opt/ros/jazzy/setup.bash
 [ -e /etc/ros/rosdep/sources.list.d/20-default.list ] || sudo rosdep init
