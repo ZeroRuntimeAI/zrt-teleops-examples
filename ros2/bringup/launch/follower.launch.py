@@ -4,8 +4,8 @@ that takes commands from the room and sends it video and state back.
 
     ros2 launch so101_teleop_bringup follower.launch.py
 
-Then, in a command terminal, `source env.sh` for start_recording,
-follower_estop, ...
+Then, in a command terminal, `source env.sh` for start_recording, estop,
+clear_estop, ...
 
 When the room goes quiet the arm holds its last command. Ctrl-C HERE stops
 the driver too: torque goes off and only the gears hold the arm, so a
@@ -83,7 +83,8 @@ def setup(context):
             # Quoted so an all-digit id stays a string.
             cmd += ["-p", f"robot_id:='{arg['robot_id']}'"]
         # sigterm_timeout: leaving the room cleanly takes a few seconds.
-        actions.append(ExecuteProcess(cmd=cmd, output="screen",
+        # "both": the screen, and launch.log, where env.sh's bridge_logs reads.
+        actions.append(ExecuteProcess(cmd=cmd, output="both",
                                       sigterm_timeout="10"))
     return actions
 

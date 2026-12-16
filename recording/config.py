@@ -29,8 +29,6 @@ CONTROL_HZ = int(os.getenv("ZERORUNTIME_CONTROL_HZ", "200"))
 #: Camera frame rate.
 FPS = int(os.getenv("ZERORUNTIME_FPS", "30"))
 
-# By name, not a bare subscript: these are read at import, so this message
-# is all a reader gets.
 if not TOKEN:
     raise SystemExit("set ZERORUNTIME_AUTH_TOKEN -- your access token\n" + fix())
 if not MEETING_ID:
@@ -42,15 +40,13 @@ if not MEETING_ID:
 MAX_SPEED = float(os.getenv("ZERORUNTIME_MAX_SPEED", "360"))
 #: The same limit per control tick, which is what the SDK takes.
 SLEW = MAX_SPEED / CONTROL_HZ
-if os.getenv("ZERORUNTIME_SLEW"):
-    print("note: ZERORUNTIME_SLEW is no longer read; the speed limit is "
-          "ZERORUNTIME_MAX_SPEED, in units per second", file=sys.stderr)
 
 #: Where `lerobot-calibrate` writes. Several layouts exist across lerobot
 #: versions, so ids are collected from all of them.
 CALIBRATION = Path(os.getenv("HF_LEROBOT_CALIBRATION",
                              Path.home() / ".cache" / "huggingface"
                              / "lerobot" / "calibration"))
+
 
 def required(name: str, what: str) -> str:
     """A hardware variable. Read from main(), so the module still imports
@@ -101,8 +97,6 @@ def calibration_id(name: str, *, leader: bool) -> str:
         f"set {name} -- the lerobot calibration id of the "
         f"{'leader' if leader else 'follower'} arm\n  {have}\n"
         + fix())
-
-
 
 
 def explain(exc: Exception) -> SystemExit | None:

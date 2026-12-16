@@ -12,6 +12,8 @@ x-arm: &arm
     # names work, and an arm or camera can be replugged.
     - /dev:/dev
     - ./.env:/ws/.env:ro
+    # The host's clock zone, so log times read as local time.
+    - /etc/localtime:/etc/localtime:ro
     # bridge.yaml and controller edits apply on restart, no rebuild.
     - ./bringup/config:/ws/install/so101_teleop_bringup/share/so101_teleop_bringup/config:ro
     - ${HOME}/.cache/huggingface/lerobot/calibration:/root/.cache/huggingface/lerobot/calibration:ro

@@ -5,8 +5,8 @@ zeroruntime-teleops>=0.2.0
 python-dotenv
 opencv-python
 
-# For so101/:
+# For so101/ and recording/:
 #   pip install -U "zeroruntime-teleops[lerobot]>=0.2.0"
 #
 # For inference/:
-#   pip install -U "zeroruntime-teleops[lerobot]>=0.2.0" "lerobot[smolvla]"
+#   pip install -U "zeroruntime-teleops[lerobot]>=0.2.0" "lerobot[smolvla]==0.6.1"

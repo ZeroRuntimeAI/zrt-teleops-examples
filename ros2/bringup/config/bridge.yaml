@@ -42,7 +42,7 @@
     # split by pixel area. 0 = the per-resolution default.
     # video_bitrate: 0
 
-    # Follower only: each episode's task.
+    # Leader only: each episode's task (start_episode "task" sets it too).
     # episode_task: pick up the cube
     # true records each session to the cloud (billed). Off by default.
     # End-to-end encryption: ZERORUNTIME_E2EE_KEY in .env, same on both machines;

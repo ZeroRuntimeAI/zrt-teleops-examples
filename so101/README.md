@@ -18,7 +18,7 @@ you already use LeRobot, nothing about your arms changes.
 
 - Two SO-101 arms with their motor power supplies on. Cameras are optional.
 - Python 3.12+ and `pip install -U "zeroruntime-teleops[lerobot]>=0.2.0"`.
-- A token and a room id: [root README, step 1](../README.md#1-get-a-token-and-a-room-id).
+- A token and a room id: [root README, Credentials](../README.md#credentials).
 - On Linux, serial access: `sudo usermod -aG dialout $USER`, then log out and in.
 
 Run [`quickstart/`](../quickstart/) once first. It checks your setup without
@@ -44,14 +44,20 @@ only fills in the arm it has.
 | `ZERORUNTIME_CONTROL_HZ` | both | Control rate, default `200`: how often the leader sends and the follower moves. Lower is jerkier |
 | `ZERORUNTIME_FPS` | follower | Camera frame rate, default `30` |
 | `ZERORUNTIME_MAX_SPEED` | follower | Top joint speed in units/s, default `360`. Use `60` to go slowly |
+| `ZERORUNTIME_VIDEO_CODEC` | follower | Camera video codec: `vp8` (default), `vp9`, `h264` or `av1` |
+| `ZERORUNTIME_E2EE_KEY` | both | Optional end-to-end encryption passphrase, the same on both. Turns cloud recording off |
 
 Both arms can be on one machine: fill in all four hardware lines and run each
 script in its own terminal.
 
+Other settings are a block at the top of each script: `ALIGN`,
+`ALIGN_TIMEOUT_S` and `SYNC_BUFFER_MS` in `leader.py`; `CAMERA_LABELS`,
+`WIDTH`/`HEIGHT`, `FOURCC` and `WATCHDOG_TIMEOUT_S` in `follower.py`.
+
 ## Run
 
-**Line the arms up first.** By default, the follower jumps to the leader's
-pose at full speed the moment you arm.
+**Line the arms up first.** The moment you arm, the follower moves to the
+leader's pose at full speed.
 
 ```bash
 python follower.py      # on the follower machine, first
@@ -63,10 +69,15 @@ leader arm, and the follower copies it. Press Ctrl-C on the leader to stop.
 The follower holds its pose and stays powered.
 
 **Arming.** The leader arms only once every joint is within `ALIGN = 15` of
-the follower's (set at the top of `leader.py`), and prints which joint is
-furthest off until then. Keep holding the leader while it arms: if you let go
-of it, it drops and the follower follows it down. `ALIGN = None` arms at once,
-and the follower then moves to the leader's pose at full slew.
+the follower's (set at the top of `leader.py`) for a second, and prints which
+joint is furthest off until then. Keep holding the leader while it arms: if
+you let go of it, it drops and the follower follows it down. `ALIGN = None`
+arms at once, and the follower then moves to the leader's pose at full slew.
+
+After a stop (a network drop, the watchdog) the follower waits the same way,
+and the leader prints `the far arm stopped: move yours back to it` until you
+do. If control is lost to a longer drop, the leader prints
+`taking control back`, claims it again and re-arms through the same gate.
 
 **Recording.** Set `cloud_recording=True` in `follower.py`. Each
 take-control session becomes one episode, recorded to the cloud (billed).
@@ -82,9 +93,11 @@ to turn recordings into a LeRobot dataset.
 | `set ZERORUNTIME_FOLLOWER_ID` | Use one of the calibration ids it lists, or run `lerobot-calibrate` |
 | LeRobot starts calibrating unexpectedly | The calibration id has a typo. Fix it in `.env` |
 | `Missing motor IDs`, with every servo missing | Turn on the arm's motor power supply |
-| `no lease in <room>` | Start `follower.py` first. Don't pair it with the `quickstart/` leader |
+| `no control: no follower answered` | Start `follower.py` first, with the same room id |
+| `no control: refused (schema mismatch ...)` | The follower is not an SO-101, e.g. `quickstart/follower.py` |
+| `leaving: clear the e-stop on the robot` | Something e-stopped the robot. Restarting `follower.py` clears it; then start `leader.py` again |
 | `never armed` | The leader is too far from the follower's pose. Move it closer, or raise `ALIGN` |
-| The second camera won't open | Keep `FOURCC = "MJPG"` in `follower.py` |
+| The second camera won't open | Two raw (YUYV) cameras don't fit one USB 2.0 bus: keep `FOURCC = None` or `"MJPG"` in `follower.py`, or use another USB port |
 
 More in the [SO-101 guide](https://docs.zeroruntime.ai/robotics/integrations/lerobot/so101).
 

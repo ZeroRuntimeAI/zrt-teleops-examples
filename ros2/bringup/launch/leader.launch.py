@@ -66,7 +66,8 @@ def setup(context):
             # Quoted so an all-digit id stays a string.
             cmd += ["-p", f"robot_id:='{arg['robot_id']}'"]
         # sigterm_timeout: leaving the room cleanly takes a few seconds.
-        actions.append(ExecuteProcess(cmd=cmd, output="screen",
+        # "both": the screen, and launch.log, where env.sh's bridge_logs reads.
+        actions.append(ExecuteProcess(cmd=cmd, output="both",
                                       sigterm_timeout="10"))
     return actions
 
