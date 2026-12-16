@@ -61,8 +61,7 @@ machine's arm:
 
 Three terminals: a launch terminal on each machine, and a command terminal on
 the leader machine. The follower's own commands (`start_recording`,
-`clear_estop`, `follower_leave`) need a command terminal on the follower
-machine too.
+`follower_leave`) need a command terminal on the follower machine too.
 
 **1. Launch terminal.** This starts the arm and joins the room. Use
 `leader.launch.py` on the leader machine:
@@ -101,8 +100,8 @@ the other.
 | Command | Machine | What it does |
 |---|---|---|
 | `take_control` / `release_control` | leader | Start / stop driving. `take_control` waits for the arms to match, printing each joint still off as you move. After a network drop of more than 10 s the leader takes control back by itself, once the arms match again |
-| `estop` | either | Emergency-stop the follower. It stays stopped until `clear_estop` |
-| `clear_estop` | follower | Release the e-stop, then `take_control` again. From the leader machine it works only on the same network |
+| `estop` | either | Emergency-stop the follower. It stays stopped until `clear_estop` is called on the robot, or the follower is restarted |
+| `clear_estop` | either | Release the e-stop, then `take_control` again. From the leader machine it calls the follower's bridge directly, so both machines must be on the same network |
 | `start_recording` / `stop_recording` | follower | Start / stop the cloud recording (billed). Needs `cloud_recording: true` in `bridge.yaml`, which also starts it when the follower joins |
 | `start_episode ["task"]` / `end_episode [success\|fail]` | leader | Start / end an episode while the follower is recording; the follower's terminal confirms it. A task stays for the next episodes. The only way one starts: `take_control` does not |
 | `follower_leave` / `follower_join` | follower | Leave the room with the arm holding / rejoin |
